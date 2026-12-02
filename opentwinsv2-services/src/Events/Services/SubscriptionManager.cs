@@ -2,25 +2,28 @@ using Dapr.Client;
 using Events.Services;
 using Dapr.Messaging.PublishSubscribe;
 using Events.Handlers;
+using Microsoft.Extensions.Options;
+using OpenTwinsV2.Shared.Configuration;
 
 public class SubscriptionManager
 {
     private readonly DaprPublishSubscribeClient _messagingClient;
     private readonly RoutingService _routingService;
     private readonly EventProcessor _eventProcessor;
-    private readonly string _pubsubName = "mypubsub";
+    private readonly string _pubsubName;
     private readonly object _lock = new();
     private readonly ILogger<SubscriptionManager> _logger;
 
     // Track topics already subscribed to
     private readonly HashSet<string> _subscribedTopics = [];
 
-    public SubscriptionManager(DaprPublishSubscribeClient messagingClient, RoutingService routingService, EventProcessor eventProcessor, ILogger<SubscriptionManager> logger)
+    public SubscriptionManager(DaprPublishSubscribeClient messagingClient, RoutingService routingService, EventProcessor eventProcessor, ILogger<SubscriptionManager> logger, IOptions<PubSubOptions> pubSubOptions)
     {
         _messagingClient = messagingClient;
         _routingService = routingService;
         _eventProcessor = eventProcessor;
         _logger = logger;
+        _pubsubName = pubSubOptions.Value.Name;
     }
 
     public async Task InitializeSubscriptionsAsync()

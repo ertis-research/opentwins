@@ -13,12 +13,11 @@ using OpenTwinsV2.Twins.Services;
 using Twins.Services;
 
 var builder = WebApplication.CreateBuilder(args);
-
-builder.Configuration.AddJsonFile("appsettings.json", optional: true, reloadOnChange: false);
 //builder.Services.AddDaprPubSubClient();
 builder.Services.AddDaprClient();     
 
 builder.Services.Configure<PubSubOptions>(builder.Configuration.GetSection(PubSubOptions.SectionName));
+builder.Services.Configure<StateStoreOptions>(builder.Configuration.GetSection(StateStoreOptions.SectionName));
 
 builder.Services.AddScoped<IJsonNquadsConverter, JsonNquadsConverter>();
 builder.Services.AddScoped<LinkEventsHandler>();

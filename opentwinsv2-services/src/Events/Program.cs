@@ -10,6 +10,8 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Default component name of this service. Dapr:PubSub:Name (Dapr__PubSub__Name) overrides it.
+builder.Services.Configure<PubSubOptions>(options => options.Name = "mypubsub");
 builder.Services.Configure<PubSubOptions>(builder.Configuration.GetSection(PubSubOptions.SectionName));
 var connectionString = builder.Configuration.GetSection("PostgreSQL")["connectionString"];
 

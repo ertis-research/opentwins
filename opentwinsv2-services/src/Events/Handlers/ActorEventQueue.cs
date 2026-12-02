@@ -16,13 +16,15 @@ namespace Events.Handlers
         private readonly IThingActor _actorProxy;
         private readonly string _actorId;
         private readonly DaprClient _daprClient;
+        private readonly string _pubsubName;
 
-        public ActorEventQueue(string actorId, string actorType, FastEventConfig fastEventConfig)
+        public ActorEventQueue(string actorId, string actorType, FastEventConfig fastEventConfig, string pubsubName)
         {
             _actorId = actorId;
             _actorProxy = ActorProxy.Create<IThingActor>(new ActorId(actorId), actorType);
             _daprClient = new DaprClientBuilder().Build();
             _fastEventConfig = fastEventConfig;
+            _pubsubName = pubsubName;
 
             _ = Task.Run(ProcessQueueAsync); // inicia procesamiento en background
         }
@@ -44,7 +46,7 @@ namespace Events.Handlers
                     {
                         var transformed = TransformFastEvent(cloudEvent);
                         await _daprClient.PublishEventAsync(
-                            pubsubName: "mypubsub",
+                            pubsubName: _pubsubName,
                             topicName: "thing.state.changed",
                             data: transformed);
                         //Console.WriteLine("[DEBUG] PublishEventAsync: " + transformed ?? "NO DATA");

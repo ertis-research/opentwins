@@ -1,0 +1,2 @@
+# Local settings must not end up in the images: they are set by the deployment
+**/appsettings*.json

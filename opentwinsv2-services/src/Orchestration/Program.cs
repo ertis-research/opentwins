@@ -5,6 +5,7 @@ using OpenTwinsV2.Orchestration.Services;
 using OpenTwinsV2.Orchestration.Formatters;
 using OpenTwinsV2.Orchestration.Clients;
 using OpenTwinsV2.Orchestration.Error;
+using OpenTwinsV2.Orchestration.Configuration;
 using k8s;
 using Dapr.Client;
 using Orchestration.Services;
@@ -12,6 +13,12 @@ using Yarp.ReverseProxy.Configuration;
 // using Dapr.Messaging.PublishSubscribe;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddOptions<KafkaOptions>()
+    .Bind(builder.Configuration.GetSection(KafkaOptions.SectionName))
+    .Validate(options => options.GetBrokerList().Length > 0,
+        "Kafka:Brokers (environment variable Kafka__Brokers) is missing or empty. Set it to a comma-separated list of host:port addresses.")
+    .ValidateOnStart();
 
 // Add services to the container.
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle

@@ -20,6 +20,8 @@ using Orchestration.Services;
 using OpenTwinsV2.Shared.Models;
 using Json.More;
 using Microsoft.VisualBasic;
+using Microsoft.Extensions.Options;
+using OpenTwinsV2.Orchestration.Configuration;
 
 
 namespace OpenTwinsV2.Orchestration.Services
@@ -30,11 +32,13 @@ namespace OpenTwinsV2.Orchestration.Services
         private readonly IConfiguration _config;
         private readonly ThingsClient _thingsClient;
         private readonly string _namespaceName;
+        private readonly KafkaOptions _kafka;
 
-        public BenthosService(IConfiguration config, ThingsClient thingsClient, KubernetesService k8s)
+        public BenthosService(IConfiguration config, ThingsClient thingsClient, KubernetesService k8s, IOptions<KafkaOptions> kafkaOptions)
         {
             _config = config;
             _k8s = k8s;
+            _kafka = kafkaOptions.Value;
             _thingsClient = thingsClient ?? throw new ArgumentNullException(nameof(thingsClient));
             _namespaceName = _config["ConnectionNamespace"] ?? throw new MissingFieldException("There is no Namespace Name stored in Configuration");
             //the NamespaceInitializer IHostedService is runned before any comunication of this service, so we assume that it exists (created or alredy existed)
@@ -307,13 +311,11 @@ namespace OpenTwinsV2.Orchestration.Services
         /// <param name="thingDescription">The ThingDescription of the Connection Thing.</param>
         /// <param name="authSecret">The Kubernetes secret with the authentication parameters.</param>
         /// <returns>Returns the full ConfigMap for the Connection Thing.</returns>
-        public async Task<V1ConfigMap> GetConnectionConfigFromThingDescription(string thingId, JsonNode thingDescription, V1Secret? authSecret = null)
+        public V1ConfigMap GetConnectionConfigFromThingDescription(string thingId, JsonNode thingDescription, V1Secret? authSecret = null)
         {
             var input = BenthosConfigParser.GetInputFromThingDescription(thingDescription);
             var configMap = ParseThingDescriptionIntoBenthosConfig(thingDescription, thingId, input, authSecret);
-            var yaml = await GetKafkaOutput(Path.Combine(AppContext.BaseDirectory, "Sources", "kafka.yaml"));
-            configMap = MergeOutputYamlIntoConfig(yaml, configMap);
-            return configMap;
+            return MergeOutputIntoConfig(BuildKafkaOutput(), configMap);
         }
 
         /// <summary>
@@ -415,7 +417,7 @@ namespace OpenTwinsV2.Orchestration.Services
                 }
                 try
                 {
-                    configMap = await GetConnectionConfigFromThingDescription(thingId, newTd ?? thingDescription, secret);
+                    configMap = GetConnectionConfigFromThingDescription(thingId, newTd ?? thingDescription, secret);
                     await _k8s.CreateConfigMap(configMap, namespaceName);
                 }
                 catch (ArgumentNullException)
@@ -467,7 +469,7 @@ namespace OpenTwinsV2.Orchestration.Services
         public async Task ModifyConnection(string thingId, JsonNode thingDescription, string namespaceName)
         {
             var priorThing = await GetThing(thingId);
-            var configMap = await GetConnectionConfigFromThingDescription(thingId, thingDescription);
+            var configMap = GetConnectionConfigFromThingDescription(thingId, thingDescription);
             try{
                 await CreateThing(thingId, thingDescription);
                 await _k8s.ModifyBenthosPod(thingId, configMap, namespaceName);
@@ -592,42 +594,38 @@ namespace OpenTwinsV2.Orchestration.Services
         }
 
         /// <summary>
-        /// Obtains the default Kafka output for Benthos Configuration.  
+        /// Builds the Kafka output section of the Benthos configuration.
         /// </summary>
-        /// <param name="path">The file's path.</param>
-        /// <returns>
-        /// Returns the Kafka output configuration in plain text stored.
-        /// </returns>
-        public async Task<string> GetKafkaOutput(string path)
+        /// <returns>Returns the content of the 'output' node.</returns>
+        private YamlMappingNode BuildKafkaOutput()
         {
-            return await System.IO.File.ReadAllTextAsync(path);
+            var addresses = new YamlSequenceNode(_kafka.GetBrokerList().Select(broker => new YamlScalarNode(broker)));
+
+            return new YamlMappingNode
+            {
+                {
+                    "kafka", new YamlMappingNode
+                    {
+                        { "addresses", addresses },
+                        { "topic", _kafka.Topic },
+                        { "client_id", "benthos-kafka-producer" },
+                        { "max_in_flight", "64" }
+                    }
+                }
+            };
         }
 
         /// <summary>
-        /// Merged Kafka output configuration into an existing configMap.
+        /// Inserts or replaces the output section in an existing configMap.
         /// </summary>
-        /// <param name="outputYaml">Kafka output configuration in plain text.</param>
+        /// <param name="output">The content of the 'output' node.</param>
         /// <param name="configMap">The original configMap.</param>
         /// <returns>Returns the modified configMap.</returns>
-        /// <exception cref="InvalidOperationException">Thrown if the Kafka plain text does not contain an output configuration.</exception>
-        
-        public V1ConfigMap MergeOutputYamlIntoConfig(string outputYaml, V1ConfigMap configMap)
-        {
-            return MergeOutputYamlIntoConfig(outputYaml, configMap, _namespaceName);
-        }
-
-        /// <summary>
-        /// Merged Kafka output configuration into an existing configMap.
-        /// </summary>
-        /// <param name="outputYaml">Kafka output configuration in plain text.</param>
-        /// <param name="configMap">The original configMap.</param>
-        /// <param name="namespaceName">The Kubernetes namespace name.</param>
-        /// <returns>Returns the modified configMap.</returns>
-        /// <exception cref="InvalidOperationException">Thrown if the Kafka plain text does not contain an output configuration.</exception>
-        public V1ConfigMap MergeOutputYamlIntoConfig(string outputYaml, V1ConfigMap configMap, string namespaceName)
+        /// <exception cref="InvalidOperationException">Thrown if the configMap does not contain benthos.yaml.</exception>
+        private static V1ConfigMap MergeOutputIntoConfig(YamlNode output, V1ConfigMap configMap)
         {
             if (!configMap.Data.TryGetValue("benthos.yaml", out var baseYaml))
-            throw new InvalidOperationException("ConfigMap does not contain benthos.yaml");
+                throw new InvalidOperationException("ConfigMap does not contain benthos.yaml");
 
             // Parse base Benthos YAML
             var baseStream = new YamlStream();
@@ -635,17 +633,8 @@ namespace OpenTwinsV2.Orchestration.Services
 
             var baseRoot = (YamlMappingNode)baseStream.Documents[0].RootNode;
 
-            // Parse output YAML
-            var outputStream = new YamlStream();
-            outputStream.Load(new StringReader(outputYaml));
-
-            var outputRoot = (YamlMappingNode)outputStream.Documents[0].RootNode;
-
-            if (!outputRoot.Children.TryGetValue("output", out var outputNode))
-                throw new InvalidOperationException("Output YAML must contain a top-level 'output' node");
-
             // Replace or insert output node
-            baseRoot.Children[new YamlScalarNode("output")] = outputNode;
+            baseRoot.Children[new YamlScalarNode("output")] = output;
 
             // Serialize merged YAML
             var writer = new StringWriter();

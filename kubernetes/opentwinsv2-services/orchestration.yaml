@@ -78,13 +78,15 @@ spec:
       serviceAccountName: orchestration-sa  # <-- Añadido: Damos la identidad al Pod
       containers:
         - name: opentwinsv2-orchestration
-          image: docker.ertis.uma.es/opentwinsv2/opentwinsv2-orchestration:0.0.2 
+          image: docker.ertis.uma.es/opentwinsv2/opentwinsv2-orchestration:0.0.3 
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
           env:
             - name: ASPNETCORE_URLS
               value: "http://+:8080"
+            - name: Kafka__Brokers
+              value: "kafka-controller-0.kafka-controller-headless.opentwinsv2.svc.cluster.local:9092,kafka-controller-1.kafka-controller-headless.opentwinsv2.svc.cluster.local:9092,kafka-controller-2.kafka-controller-headless.opentwinsv2.svc.cluster.local:9092"
 
 ---
 # 5. Tu servicio interno

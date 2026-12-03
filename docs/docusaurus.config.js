@@ -33,6 +33,18 @@ const config = {
       ({
         docs: {
           sidebarPath: require.resolve('./sidebars.js'),
+          // v1 stays at /docs so existing links keep working until v2 is released.
+          lastVersion: 'v1',
+          versions: {
+            current: {
+              label: 'v2 (in development)',
+              path: 'v2',
+              banner: 'unreleased',
+            },
+            v1: {
+              label: 'v1',
+            },
+          },
           // Please change this to your repo.
           // Remove this to remove the "edit this page" links.
           editUrl:
@@ -63,12 +75,17 @@ const config = {
         },
         items: [
           {
-            type: 'doc',
-            docId: 'quickstart',
+            // Linked by sidebar because each version has different pages.
+            type: 'docSidebar',
+            sidebarId: 'tutorialSidebar',
             position: 'left',
             label: 'Documentation',
           },
           //{to: '/blog', label: 'Blog', position: 'left'},
+          {
+            type: 'docsVersionDropdown',
+            position: 'right',
+          },
           {
             href: 'https://github.com/ertis-research/opentwins',
             label: 'GitHub',

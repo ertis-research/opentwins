@@ -1,0 +1,8 @@
+{
+  "label": "Overview",
+  "position": 2,
+  "link": {
+    "type": "generated-index",
+    "description": "Learn what OpenTwinsV2 is, the concepts it is built on and how its components fit together."
+  }
+}

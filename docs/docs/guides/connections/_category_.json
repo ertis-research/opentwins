@@ -1,0 +1,8 @@
+{
+  "label": "Connections",
+  "position": 4,
+  "link": {
+    "type": "generated-index",
+    "description": "Bring data from MQTT brokers, Kafka clusters and other sources into OpenTwinsV2."
+  }
+}

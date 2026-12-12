@@ -1,0 +1,8 @@
+{
+  "label": "Dashboards",
+  "position": 7,
+  "link": {
+    "type": "generated-index",
+    "description": "Visualize the data of your Things in Grafana dashboards."
+  }
+}

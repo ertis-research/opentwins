@@ -1,0 +1,8 @@
+{
+  "label": "Guides",
+  "position": 4,
+  "link": {
+    "type": "generated-index",
+    "description": "Step-by-step guides for the main tasks you can perform with OpenTwinsV2."
+  }
+}

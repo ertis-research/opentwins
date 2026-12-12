@@ -1,0 +1,8 @@
+{
+  "label": "Installation",
+  "position": 3,
+  "link": {
+    "type": "generated-index",
+    "description": "Deploy OpenTwinsV2 on Kubernetes, enable optional components and adapt the configuration to your environment."
+  }
+}

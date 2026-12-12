@@ -3,7 +3,7 @@ import ThemedImage from '@theme/ThemedImage';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import Link from '@docusaurus/Link';
 
-export default function KeyFeatures(): JSX.Element {
+export default function KeyFeatures(): React.JSX.Element {
 
     return (
         <div style={{ backgroundColor: '#aaa69d' }}>

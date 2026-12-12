@@ -24,13 +24,13 @@ This API provides access to FMU data and allows for the creation and management 
 
 | Method | Endpoint /fmi/fmus  | Description                                 |
 |--------|---------------------|---------------------------------------------|
-| [GET](#1-get-context)    | /{context}          | Retrieve a list of FMUs                     |
-| [POST](#2-post-context)   | /{context}          | Upload a new FMU                            |
-| [GET](#3-get-contextfmuname)    | /{context}/{fmuName}| Retrieve FMU information within a context   |
-| [DELETE](#4-delete-contextfmuname) | /{context}/{fmuName}| Delete a FMU within a context               |
+| [GET](#1-get-context)    | /\{context\}          | Retrieve a list of FMUs                     |
+| [POST](#2-post-context)   | /\{context\}          | Upload a new FMU                            |
+| [GET](#3-get-contextfmuname)    | /\{context\}/\{fmuName\}| Retrieve FMU information within a context   |
+| [DELETE](#4-delete-contextfmuname) | /\{context\}/\{fmuName\}| Delete a FMU within a context               |
 
 
-#### 1. GET /{context}
+#### 1. GET /\{context\}
 ##### Description
 Get a list of FMUs in a specific context.
 
@@ -88,7 +88,7 @@ Get a list of FMUs in a specific context.
 ]
 ```
 
-#### 2. POST /{context}
+#### 2. POST /\{context\}
 ##### Description
 Upload a new FMU to the sistem into a specific context.
 
@@ -103,7 +103,7 @@ Upload a new FMU to the sistem into a specific context.
 "FMU uploaded succesfully"
 ```
 
-#### 3. GET /{context}/{fmuName}
+#### 3. GET /\{context\}/\{fmuName\}
 ##### Description
 Get the XML file of a specific FMU.
 
@@ -169,7 +169,7 @@ Get the XML file of a specific FMU.
 </fmiModelDescription>
 ```
 
-#### 4. DELETE /{context}/{fmuName}
+#### 4. DELETE /\{context\}/\{fmuName\}
 ##### Description
 Delete a FMU from the sistem in a specific context.
 
@@ -192,12 +192,12 @@ Delete a FMU from the sistem in a specific context.
 
 | Method | Endpoint /fmi/schemas             | Description                                 |
 |--------|-----------------------------------|---------------------------------------------|
-| [GET](#1-get-context-1)    | /{context}            | Retrieve a list of schemas                  |
-| [POST](#2-post-context-1)   | /{context}            | Upload a new schema                         |
-| [GET](#3-get-contextschema_id)    | /{context}/{schema_id}| Retrieve a schema within a context          |
-| [DELETE](#4-delete-contextschema_id) | /{context}/{schema_id}| Delete a schema within a context            |
+| [GET](#1-get-context-1)    | /\{context\}            | Retrieve a list of schemas                  |
+| [POST](#2-post-context-1)   | /\{context\}            | Upload a new schema                         |
+| [GET](#3-get-contextschema_id)    | /\{context\}/\{schema_id\}| Retrieve a schema within a context          |
+| [DELETE](#4-delete-contextschema_id) | /\{context\}/\{schema_id\}| Delete a schema within a context            |
 
-#### 1. GET /{context}
+#### 1. GET /\{context\}
 ##### Description
 Get all simulation schemas in a specific context.
 
@@ -217,7 +217,7 @@ Get all simulation schemas in a specific context.
 ]
 ```
 
-#### 2. POST /{context}
+#### 2. POST /\{context\}
 ##### Description
 Create a new schema in a specific context.
 
@@ -233,7 +233,7 @@ Create a new schema in a specific context.
 ```
 
 
-#### 3. GET /{context}/{schema_id}
+#### 3. GET /\{context\}/\{schema_id\}
 ##### Description
 Get a schema in a specific context.
 
@@ -329,7 +329,7 @@ Get a schema in a specific context.
 ```
 
 
-#### 4. DELETE /{context}/{schema_id}
+#### 4. DELETE /\{context\}/\{schema_id\}
 ##### Description
 Delete a schema in a specific context.
 
@@ -352,14 +352,14 @@ Delete a schema in a specific context.
 
 | Method                                    | Endpoint   /fmi/simulations      | Description                               |
 |-------------------------------------------|----------------------------------|-------------------------------------------|
-| [GET](#1-get-context-2)                     | /{context}                       | Retrieve a list of running simulations    |
-| [POST](#2-post-context-2)                   | /{context}                       | Deploy simulation                         |
-| [GET](#3-get-contextsimulation_id)        | /{context}/{simulation_id}       | Retrieve simulation info within a context |
-| [DELETE](#4-delete-contextsimulation_id)  | /{context}/{simulation_id}       | Delete a simulation within a context      |
-| [POST](#5-post-contextsimulation_idresume)| /{context}/{simulation_id}/resume| Resume a specific simulation              |
-| [POST](#6-post-contextsimulation_idpause) | /{context}/{simulation_id}/pause | Stops a specific simulation               |
+| [GET](#1-get-context-2)                     | /\{context\}                       | Retrieve a list of running simulations    |
+| [POST](#2-post-context-2)                   | /\{context\}                       | Deploy simulation                         |
+| [GET](#3-get-contextsimulation_id)        | /\{context\}/\{simulation_id\}       | Retrieve simulation info within a context |
+| [DELETE](#4-delete-contextsimulation_id)  | /\{context\}/\{simulation_id\}       | Delete a simulation within a context      |
+| [POST](#5-post-contextsimulation_idresume)| /\{context\}/\{simulation_id\}/resume| Resume a specific simulation              |
+| [POST](#6-post-contextsimulation_idpause) | /\{context\}/\{simulation_id\}/pause | Stops a specific simulation               |
 
-#### 1. GET /{context}
+#### 1. GET /\{context\}
 ##### Description
 Get all running simulations in a specific context.
 
@@ -393,7 +393,7 @@ Get all running simulations in a specific context.
 ```
 
 
-#### 2. POST /{context}
+#### 2. POST /\{context\}
 ##### Description
 Create a new simulation using a existing schema in a specific context.
 
@@ -408,7 +408,7 @@ Create a new simulation using a existing schema in a specific context.
 "true"
 ```
 
-#### 3. GET /{context}/{simulation_id}
+#### 3. GET /\{context\}/\{simulation_id\}
 ##### Description
 Get all information about a specific simulation in a specific context.
 
@@ -435,7 +435,7 @@ Get all information about a specific simulation in a specific context.
 }
 ```
 
-#### 4. DELETE /{context}/{simulation_id}
+#### 4. DELETE /\{context\}/\{simulation_id\}
 ##### Description
 Delete specific simulation in a specific context.
 
@@ -450,7 +450,7 @@ Delete specific simulation in a specific context.
 "Schema deleted succesfully"
 ```
 
-#### 5. POST /{context}/{simulation_id}/resume
+#### 5. POST /\{context\}/\{simulation_id\}/resume
 ##### Description
 Resume paused simulation in a specific context.
 
@@ -461,7 +461,7 @@ Resume paused simulation in a specific context.
 ##### Response
 **Status code:** `200 OK`  
 
-#### 6. POST /{context}/{simulation_id}/pause
+#### 6. POST /\{context\}/\{simulation_id\}/pause
 ##### Description
 Pause simulation in a specific context.
 

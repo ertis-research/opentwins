@@ -1,9 +1,20 @@
 {
   // This file is not used in compilation. It is here just for a nice editor experience.
-  "extends": "@tsconfig/docusaurus/tsconfig.json",
+  // Based on @docusaurus/tsconfig, without the deprecated "baseUrl" option.
   "compilerOptions": {
-    "baseUrl": ".",
-    "module": "Node16",
-    "moduleResolution": "Node16"
-  }
+    "allowJs": true,
+    "esModuleInterop": true,
+    "jsx": "preserve",
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "moduleResolution": "bundler",
+    "module": "esnext",
+    "noEmit": true,
+    "paths": {
+      "@site/*": ["./*"]
+    },
+    "skipLibCheck": true,
+    "types": ["@docusaurus/module-type-aliases"]
+  },
+  "exclude": [".docusaurus", "build", "node_modules"]
 }

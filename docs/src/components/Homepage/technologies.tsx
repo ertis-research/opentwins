@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function Technologies(): JSX.Element {
+export default function Technologies(): React.JSX.Element {
 
     return (
         <div style={{ backgroundColor: '#aaa69d' }}>

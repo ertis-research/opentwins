@@ -61,7 +61,7 @@ extraInitContainers:
 ``` 
 
 Since the plugin is currently unsigned, you need to explicitly allow its use in Grafana by adding its ID (_ertis-unity-panel_) to the list of unsigned plugins in your `values.yaml` file. This step ensures Grafana recognizes the plugin; otherwise, it will not appear in the UI.
-Below is what you need to add (note that if you have followed the manual installation of the [essential functionality](./essential.md#grafana-v95) you should already have it configured.).
+Below is what you need to add (note that if you have followed the manual installation of the [essential functionality](./essential.md#grafana-v113) you should already have it configured.).
 
 ```yaml title=values.yaml
 grafana.ini:

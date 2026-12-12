@@ -151,7 +151,7 @@ extraInitContainers:
     mountPath: /grafana-storage
 ``` 
 
-At the moment the plugin is not signed, so you will have to add the plugin id (_ertis-opentwins_) to the list of unsigned plugins, which is also defined inside the values.yaml. This will allow Grafana to show it as an installable plugin (if not, it will not appear at all). Below is what you need to add (note that if you have followed the manual installation of the [essential functionality](./essential.md#grafana-v95) you should already have it configured.).
+At the moment the plugin is not signed, so you will have to add the plugin id (_ertis-opentwins_) to the list of unsigned plugins, which is also defined inside the values.yaml. This will allow Grafana to show it as an installable plugin (if not, it will not appear at all). Below is what you need to add (note that if you have followed the manual installation of the [essential functionality](./essential.md#grafana-v113) you should already have it configured.).
 
 ```yaml title=values.yaml
 grafana.ini:

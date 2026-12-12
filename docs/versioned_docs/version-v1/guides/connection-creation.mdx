@@ -103,7 +103,7 @@ Two fields should have appeared:
 
 The mapping function must always have the name mapToDittoProtocolMsg and the specified parameters. In addition, it must return an object or a list of objects built with Ditto.buildDittoProtocolMsg. It uses the Rhino JavaScript engine, double quotes are not allowed and semicolons are mandatory.
 
-The code shown is an example for a mapper that updates the “humidity” feature for digital twins of the namespace "test". For example, a message { "id": "twin", "value": 5 } would update the “humidity” feature of the digital twin test:twin to 2.
+The code shown is an example for a mapper that updates the “humidity” feature for digital twins of the namespace "test". For example, a message \{ "id": "twin", "value": 5 \} would update the “humidity” feature of the digital twin test:twin to 2.
 
 This mapping function is automatically saved and can be used in the sources and targets sections below.
 

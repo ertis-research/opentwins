@@ -6,44 +6,399 @@ sidebar_position: 3
 
 This page describes the most common Helm values used to configure an OpenTwinsV2 deployment.
 
-:::note
+You configure the deployment with Helm values. Keep them in a values file, for example `my-values.yaml`, and pass it to every installation and upgrade:
 
-This page is under construction.
+```bash
+helm upgrade --install opentwinsv2 ertis/opentwinsv2 -n opentwinsv2 -f my-values.yaml
+```
+
+You can also set single values with `--set key=value`, but a values file is easier to review and to reuse in upgrades.
+
+:::tip[All settings are in values.yaml]
+
+Every setting of the chart is documented with a comment in **[values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml)**. To get the file for the chart version you install, run:
+
+```bash
+helm show values ertis/opentwinsv2 > my-values.yaml
+```
+
+Edit the copy and keep only the values that you change. Each section of this page ends with the part of `values.yaml` that it covers.
 
 :::
 
 ## Messaging (Kafka provider)
 
-<!-- TODO: global.opentwinsv2.kafka.provider: redpanda (default), kafka or external (externalBrokers). Changing provider does not migrate data. -->
+The data pipelines need a Kafka-compatible broker. `global.opentwinsv2.kafka.provider` selects the broker that Dapr, the connections and Kafka UI use:
+
+| Provider | Description | Also set |
+|---|---|---|
+| `redpanda` (default) | Redpanda, deployed by the chart | Nothing |
+| `kafka` | Single-node Apache Kafka, deployed by the chart | `redpanda.enabled: false` |
+| `external` | Your own Kafka-compatible broker | `redpanda.enabled: false` and `global.opentwinsv2.kafka.externalBrokers` |
+
+For example, to use an external broker:
+
+```yaml
+global:
+  opentwinsv2:
+    kafka:
+      provider: external
+      externalBrokers: <host>:<port>,<host>:<port>
+
+redpanda:
+  enabled: false
+```
+
+The external brokers must be reachable from the cluster without TLS or authentication. They must create topics automatically, or you must create the topics beforehand (see [Architecture](../overview/architecture.md#event-model) for the topic names).
+
+:::warning
+
+Changing the provider does not migrate the stored data. Recreate the connections that existed before the change.
+
+:::
+
+:::info[Redpanda license]
+
+Redpanda Community Edition is licensed under the [Business Source License (BSL)](https://github.com/redpanda-data/redpanda/blob/dev/licenses/bsl.md), which does not allow you to offer Redpanda as a commercial streaming or queuing service to third parties. If its terms do not fit your use case, use the `kafka` or `external` provider.
+
+:::
+
+All settings: `global.opentwinsv2.kafka`, `opentwinsv2.apacheKafka` and `redpanda` in [values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml).
 
 ## External databases
 
-<!-- TODO: externalTimescaledb, externalRedis, externalDgraph, connectionString. -->
+The chart deploys TimescaleDB, Redis and Dgraph. You can replace each one with your own service: disable the bundled one and set the host of yours.
+
+```yaml
+opentwinsv2:
+  externalTimescaledb:
+    host: <host>
+    port: 5432
+    database: postgres
+    username: postgres
+    existingSecret: <secret-with-the-password>  # Key "password" by default
+  externalRedis:
+    host: <host>
+    port: 6379
+    existingSecret: <secret-with-the-password>  # Optional; key "redis-password" by default
+    tls: false
+  externalDgraph:
+    host: <host>   # Dgraph Alpha, without scheme or port
+    grpcPort: 9080
+    httpPort: 8080
+
+timescaledb:
+  enabled: false
+redis:
+  enabled: false
+dgraph:
+  enabled: false
+```
+
+Each external service must meet these requirements:
+
+- **TimescaleDB:** an existing PostgreSQL database with the `timescaledb` extension enabled. OpenTwinsV2 connects to it with a user and password.
+- **Redis:** any Redis server. A user, a password and TLS are optional; set them only if your server uses them.
+- **Dgraph:** a Dgraph Alpha reachable without TLS and with access control disabled, because OpenTwinsV2 cannot send Dgraph credentials.
+
+The Secrets must exist in the release namespace. Instead of `existingSecret`, you can set `password`, and the chart creates the Secret; do not commit it.
+
+After each installation and upgrade, the chart creates the OpenTwinsV2 tables in the external TimescaleDB. The user must be able to create tables and the `uuid-ossp` extension. To create the tables yourself, set `opentwinsv2.externalTimescaledb.initSchema` to `false`.
+
+Instead of `externalTimescaledb`, you can set a full connection string in `opentwinsv2.connectionString`. In that case, the chart does not create the tables, and you must create them beforehand.
+
+:::warning
+
+- Switching to an external service does not migrate the stored data.
+- Do not share the same database, Redis or Dgraph between releases, because their data would be mixed.
+
+:::
+
+All settings: `opentwinsv2.externalTimescaledb`, `opentwinsv2.externalRedis`, `opentwinsv2.externalDgraph` and `opentwinsv2.connectionString` in [values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml).
 
 ## Existing Dapr installation
 
-<!-- TODO: dapr.enabled=false and dapr-dashboard.enabled=false when Dapr is already installed; version compatibility. One release per namespace. -->
+Dapr is a cluster-wide control plane, and a cluster can run only one. If your cluster already runs Dapr, for example a `dapr` release in the `dapr-system` namespace, disable the bundled Dapr and Dapr dashboard:
 
-## Connections namespace
+```yaml
+dapr:
+  enabled: false
+dapr-dashboard:
+  enabled: false
+```
 
-<!-- TODO: opentwinsv2.orchestration.connectionNamespace (create the namespace first). -->
+Otherwise, the installation fails because the Dapr CRDs already exist:
+
+```text
+Error: failed to install CRD crds/subscription.yaml: conflict occurred while applying object /subscriptions.dapr.io ... conflict with "operator"
+```
+
+The existing Dapr must be compatible with the version bundled in the chart, Dapr 1.18.4. If it is older, upgrade it instead of installing a second one.
+
+You can install OpenTwinsV2 in several namespaces of the same cluster. Install only one release per namespace, because some resources, such as Redpanda, have fixed names. Only one release can install Dapr; disable it in the others.
+
+All settings: `dapr` and `dapr-dashboard` in [values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml).
+
+## Workload namespaces
+
+Besides its own services, OpenTwinsV2 creates workloads while it runs: the pods of the connections and, with the machine learning services, training jobs, model deployments and inference pipelines.
+
+### Connections
+
+The Orchestration service creates each [connection](../guides/connections/how-connections-work.md) as a pod, with its ConfigMap and Secret, in the release namespace. To keep the connections in another namespace, create it first and set `opentwinsv2.orchestration.connectionNamespace`:
+
+```bash
+kubectl create namespace opentwinsv2-connections
+```
+
+```yaml
+opentwinsv2:
+  orchestration:
+    connectionNamespace: opentwinsv2-connections
+```
+
+The chart creates a Role and a RoleBinding in that namespace, so that the Orchestration service can manage pods, ConfigMaps and Secrets there. The user who installs the chart must be allowed to create Roles in that namespace. Changing the namespace does not move existing connections.
+
+The connection pods use the `jeffail/benthos:latest` image by default. For reproducible deployments, pin a specific tag in `opentwinsv2.orchestration.benthosWorker.image.tag`. Changes to the image apply only to connections created afterwards.
+
+### Machine learning
+
+The [machine learning services](./optional-components/machine-learning.md) always create their workloads in the release namespace:
+
+- kMLOps runs each training as a Kubernetes Job.
+- Bentloy builds the image of each model with a Kaniko Job, and deploys each served model as a Deployment with its Service.
+- The inference pipelines service runs each pipeline as a CronJob.
+
+Unlike the connections, this namespace cannot be changed. Each service reads it from an environment variable that the chart sets to the release namespace (`KUBERNETES_NAMESPACE` in kMLOps and the inference pipelines service, `K8S_NAMESPACE` in Bentloy), and the chart grants the Kubernetes permissions of these services only in the release namespace.
+
+Make sure the release namespace has enough resources for them. The model Deployments and the pipeline CronJobs are not part of the Helm release, so `helm uninstall` does not remove them. See [Uninstall](./upgrade-and-uninstall.md#uninstall).
+
+All settings: `opentwinsv2.orchestration` in [values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml).
 
 ## Exposure and ports
 
-<!-- TODO: Services, ingress and node ports. -->
+By default, only Grafana is exposed outside the cluster, on a node port. Every other component is a `ClusterIP` Service, reachable only from inside the cluster.
+
+| Component | Service | Port | Default type | Key |
+|---|---|---|---|---|
+| Grafana | `opentwinsv2-grafana` | 80 | `NodePort` | `grafana.service` |
+| Orchestration (API entry point) | `opentwinsv2-orchestration` | 80 | `ClusterIP` | `opentwinsv2.orchestration.service` |
+| Mosquitto (MQTT) | `opentwinsv2-mosquitto` | 1883 | `ClusterIP` | `mosquitto.service.mosquitto` |
+| Kafka UI | `opentwinsv2-kafka-ui` | 80 | `ClusterIP` | `kafka-ui.service` |
+| Ratel (Dgraph UI) | `opentwinsv2-dgraph-ratel` | 80 | `ClusterIP` | `dgraph.ratel.service` |
+| Dapr dashboard | `dapr-dashboard` | 8080 | `ClusterIP` | `dapr-dashboard.serviceType` |
+
+Each Service accepts the types `ClusterIP`, `NodePort` and `LoadBalancer`. With `NodePort`, Kubernetes assigns a free node port unless you set one. A fixed node port must not be in use by another Service of the cluster.
+
+For example, to receive MQTT data from devices outside the cluster and to call the API directly:
+
+```yaml
+mosquitto:
+  service:
+    mosquitto:
+      type: NodePort
+      ports:
+        mqtt:
+          port: 1883
+          nodePort: 31883   # Optional; leave it out to let Kubernetes assign one
+
+opentwinsv2:
+  orchestration:
+    service:
+      type: NodePort
+      nodePort: ""          # Empty lets Kubernetes assign one
+```
+
+To fix the Grafana node port, set `grafana.service.nodePort`.
+
+To open an administration interface temporarily without exposing it, use `kubectl port-forward`:
+
+```bash
+kubectl port-forward -n opentwinsv2 svc/opentwinsv2-kafka-ui 8081:80
+```
+
+Then open `http://localhost:8081`.
+
+:::warning
+
+The Orchestration API, Mosquitto, Kafka UI, Ratel and the Dapr dashboard have no authentication. Anyone who can reach them has full access. Expose them only on trusted networks.
+
+:::
+
+The chart does not create Ingress resources. To publish a component behind your own Ingress controller, keep its Service as `ClusterIP` and create the Ingress yourself. For the full list of ports, see [Ports, services and default identifiers](../reference/ports-and-services.md).
+
+All settings: the `service` section of each component in [values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml).
 
 ## Storage
 
-<!-- TODO: Persistent volumes and storage classes. -->
+The databases and brokers store their data in persistent volumes. The default sizes are:
+
+| Component | Size | Key |
+|---|---|---|
+| Dgraph Alpha | 10 GiB | `dgraph.alpha.persistence.size` |
+| Dgraph Zero | 2 GiB | `dgraph.zero.persistence.size` |
+| Redpanda | 10 GiB | `redpanda.storage.persistentVolume.size` |
+| TimescaleDB | 8 GiB | `timescaledb.persistence.size` |
+| Redis | 8 GiB | `redis.persistence.size` |
+| Apache Kafka (only with the `kafka` provider) | 8 GiB | `opentwinsv2.apacheKafka.persistence.size` |
+| Mosquitto | 1 GiB | `mosquitto.persistence.data.size` |
+| MinIO (machine learning) | 8 GiB | `minio.persistence.size` |
+| MLflow (machine learning) | 1 GiB | `mlflow.persistence.size` |
+| kMLOps (machine learning) | 1 GiB | `kmlops.persistence.size` |
+
+Dgraph Alpha stores the twins, ontologies and shape graphs. Increase its volume if you plan to store large knowledge graphs. Redpanda keeps the events of the data pipelines, and TimescaleDB keeps the time series of every Thing, so size them for your data rate and retention. Redpanda stops accepting new events when its free space falls below 5 GiB, so do not make its volume smaller than 10 GiB.
+
+For example, to give Dgraph, TimescaleDB and Redpanda more space:
+
+```yaml
+dgraph:
+  alpha:
+    persistence:
+      size: 50Gi
+timescaledb:
+  persistence:
+    size: 50Gi
+redpanda:
+  storage:
+    persistentVolume:
+      size: 20Gi
+```
+
+All volumes use the default StorageClass of the cluster. To use another one, set the `storageClass` key next to each `size`. Set the sizes before the first installation: most storage classes do not let you shrink a volume, and some cannot grow it.
+
+All settings: the `persistence` (or `storage`) section of each component in [values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml) and in the documentation of each subchart.
 
 ## Credentials
 
-<!-- TODO: timescaledb.auth.postgresPassword (default must be changed; changing it after install does not update the database), MinIO root credentials, Grafana admin. No authentication on Kafka UI, Dgraph, Redis, Mosquitto by default. -->
+Change the default credentials before you install OpenTwinsV2:
+
+| Credential | Default | Key |
+|---|---|---|
+| TimescaleDB `postgres` user | `password` | `timescaledb.auth.postgresPassword` |
+| Grafana admin | `admin` / `admin` | `grafana.adminUser`, `grafana.adminPassword` |
+| MinIO root user (machine learning) | `admin` and a random password | `minio.auth.rootUser`, `minio.auth.rootPassword` |
+| Databases of kMLOps and the inference pipelines | Random password | `opentwinsv2.machineLearningDatabase.password` |
+
+```yaml
+timescaledb:
+  auth:
+    postgresPassword: <your-password>
+
+grafana:
+  adminPassword: <grafana-admin-password>
+```
+
+Changing `timescaledb.auth.postgresPassword` after the first installation does not update the password stored in the database. Random passwords are generated once and kept across upgrades. Do not commit passwords to version control: keep them in a separate values file or pass them with `--set`.
+
+:::warning
+
+Several components have no authentication by default:
+
+- The OpenTwinsV2 API (Orchestration, Things, Twins and Events services).
+- Mosquitto accepts anonymous connections.
+- Kafka UI gives full access to anyone who can reach it (`kafka-ui.yamlApplicationConfig.auth.type: disabled`).
+- Redis has no password, and the Kafka-compatible broker has no TLS or authentication.
+- Dgraph has no access control. It accepts administrative operations from the private network ranges in `dgraph.alpha.configFile`; narrow them to the ranges of your cluster if you can.
+
+Keep these components inside the cluster, or expose them only on trusted networks. See [Project status](../overview/project-status.md).
+
+:::
+
+All settings: `timescaledb.auth`, `grafana`, `minio.auth` and `opentwinsv2.machineLearningDatabase` in [values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml).
 
 ## MQTT broker
 
-<!-- TODO: Configure the bundled Mosquitto broker or use an external one. -->
+The chart deploys [Eclipse Mosquitto](https://mosquitto.org/) as the MQTT broker for devices. It listens on port 1883, accepts anonymous connections and keeps its data in a 1 GiB volume. Its Service is `ClusterIP`, so devices outside the cluster cannot reach it until you expose it (see [Exposure and ports](#exposure-and-ports)).
+
+Inside the cluster, the broker address is `opentwinsv2-mosquitto.opentwinsv2.svc.cluster.local:1883`. Use it when you [connect an MQTT broker](../guides/connections/connect-mqtt.md).
+
+To use your own MQTT broker instead, disable Mosquitto and point your connections to your broker:
+
+```yaml
+mosquitto:
+  enabled: false
+```
+
+The connection pods must be able to reach your broker.
+
+All settings: `mosquitto` in [values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml). The Mosquitto subchart is the [bjw-s app-template](https://github.com/bjw-s-labs/helm-charts/tree/main/charts/other/app-template) chart.
 
 ## Values reference
 
-<!-- TODO: Full list of Helm values. -->
+The complete, commented list of values is in **[values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml)**. Get the file for your chart version with:
+
+```bash
+helm show values ertis/opentwinsv2
+```
+
+The following tables list the values specific to OpenTwinsV2. The values of third-party components, such as Grafana, Redpanda, Dgraph, Redis or TimescaleDB, are set under their own key (for example `grafana.*`) and are documented in each subchart. See the versions in [Architecture](../overview/architecture.md#storage-and-infrastructure-dependencies).
+
+### Global and messaging
+
+| Key | Default | Description |
+|---|---|---|
+| `tags.machineLearning` | `false` | Install the machine learning services. See [Machine learning](./optional-components/machine-learning.md). |
+| `global.opentwinsv2.kafka.provider` | `redpanda` | Kafka-compatible broker: `redpanda`, `kafka` or `external`. |
+| `global.opentwinsv2.kafka.externalBrokers` | `""` | Comma-separated `host:port` list, used only with `external`. |
+| `opentwinsv2.apacheKafka.image.tag` | `4.4.0` | Apache Kafka version, used only with `kafka`. |
+| `opentwinsv2.apacheKafka.persistence.size` | `8Gi` | Volume size of Apache Kafka. |
+
+### External services
+
+| Key | Default | Description |
+|---|---|---|
+| `opentwinsv2.connectionString` | `""` | Full PostgreSQL connection string. Cannot be combined with `externalTimescaledb.host`. |
+| `opentwinsv2.externalTimescaledb.host` | `""` | Host of an external TimescaleDB. Requires `timescaledb.enabled: false`. |
+| `opentwinsv2.externalTimescaledb.port` | `5432` | Port of the external TimescaleDB. |
+| `opentwinsv2.externalTimescaledb.database` | `postgres` | Database name. |
+| `opentwinsv2.externalTimescaledb.username` | `postgres` | Database user. |
+| `opentwinsv2.externalTimescaledb.existingSecret` | `""` | Secret with the password (key `password`). |
+| `opentwinsv2.externalTimescaledb.initSchema` | `true` | Create the OpenTwinsV2 tables after each installation and upgrade. |
+| `opentwinsv2.externalRedis.host` | `""` | Host of an external Redis. Requires `redis.enabled: false`. |
+| `opentwinsv2.externalRedis.port` | `6379` | Port of the external Redis. |
+| `opentwinsv2.externalRedis.username` | `""` | Redis user. |
+| `opentwinsv2.externalRedis.existingSecret` | `""` | Secret with the password (key `redis-password`). |
+| `opentwinsv2.externalRedis.tls` | `false` | Connect with TLS. |
+| `opentwinsv2.externalDgraph.host` | `""` | Host of an external Dgraph Alpha. Requires `dgraph.enabled: false`. |
+| `opentwinsv2.externalDgraph.grpcPort` | `9080` | gRPC port of Dgraph Alpha. |
+| `opentwinsv2.externalDgraph.httpPort` | `8080` | HTTP port of Dgraph Alpha. |
+
+### OpenTwinsV2 services
+
+The Things, Twins, Events and Orchestration services share the same settings. Replace `<service>` with `things`, `twins`, `events` or `orchestration`.
+
+| Key | Default | Description |
+|---|---|---|
+| `opentwinsv2.<service>.replicaCount` | `1` | Number of pods. |
+| `opentwinsv2.<service>.image.repository` | OpenTwinsV2 image | Container image of the service. |
+| `opentwinsv2.<service>.image.tag` | `0.0.1` | Version of the service. |
+| `opentwinsv2.<service>.service.type` | `ClusterIP` | Kubernetes Service type. |
+| `opentwinsv2.<service>.service.nodePort` | `""` | Node port. Empty lets Kubernetes assign one. |
+| `opentwinsv2.<service>.dapr.appId` | `""` | Dapr application ID. Empty uses `<release>-<service>-service`. |
+| `opentwinsv2.<service>.extraEnv` | `[]` | Additional environment variables, in Kubernetes `env` format. |
+
+### Orchestration and connections
+
+| Key | Default | Description |
+|---|---|---|
+| `opentwinsv2.orchestration.connectionNamespace` | `""` | Namespace of the connection pods. Empty uses the release namespace. |
+| `opentwinsv2.orchestration.kafka.topic` | `opentwinsv2.events` | Topic where connections publish their events. It must match the topic of the Events service. |
+| `opentwinsv2.orchestration.benthosWorker.image.repository` | `jeffail/benthos` | Image of the connection pods. |
+| `opentwinsv2.orchestration.benthosWorker.image.tag` | `latest` | Tag of the connection image. Pin it for reproducible deployments. |
+
+### Components
+
+| Key | Default | Description |
+|---|---|---|
+| `grafana.enabled` | `true` | Deploy Grafana with the OpenTwinsV2 app. |
+| `mosquitto.enabled` | `true` | Deploy the Mosquitto MQTT broker. |
+| `redpanda.enabled` | unset | Set to `false` when the provider is not `redpanda`. Do not set it to `true`. |
+| `timescaledb.enabled` | `true` | Deploy TimescaleDB. |
+| `redis.enabled` | `true` | Deploy Redis. |
+| `dgraph.enabled` | `true` | Deploy Dgraph and Ratel. |
+| `dgraph.ratel.enabled` | `true` | Deploy Ratel, the Dgraph web interface. |
+| `dapr.enabled` | `true` | Deploy the Dapr control plane. |
+| `dapr-dashboard.enabled` | `true` | Deploy the Dapr dashboard. |
+| `kafka-ui.enabled` | `true` | Deploy Kafka UI. |
+
+For the values of the machine learning services, see [Optional components](./optional-components/machine-learning.md).

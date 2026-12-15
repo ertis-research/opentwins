@@ -11,6 +11,7 @@ const config = {
   baseUrl: '/opentwins',
   onBrokenLinks: 'throw',
   markdown: {
+    mermaid: true,
     hooks: {
       onBrokenMarkdownLinks: 'warn',
     },
@@ -30,6 +31,8 @@ const config = {
     defaultLocale: 'en',
     locales: ['en'],
   },
+  themes: ['@docusaurus/theme-mermaid'],
+  clientModules: [require.resolve('./src/clientModules/d3Transition.js')],
   presets: [
     [
       'classic',
@@ -97,6 +100,9 @@ const config = {
       },
       colorMode: {
         defaultMode: 'dark'
+      },
+      mermaid: {
+        theme: { light: 'neutral', dark: 'dark' },
       },
     }),
 };

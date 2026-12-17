@@ -125,7 +125,7 @@ docs/
 2. The canonical MLflow artifact path for deployed models (`model` vs `ludwig-model`).
 3. The Grafana access URL and default credentials after installation.
 4. Whether PVCs are deleted on `helm uninstall` (the chart README and `values.yaml` disagree).
-5. Container images are on a private registry (`docker.ertis.uma.es`); confirm the public image location before writing install steps that pull images.
+5. ~~Container images on a private registry~~ Resolved (Dec 2026): the user confirmed the images referenced by the chart (`docker.ertis.uma.es/...`) are public; install steps need no pull secret. Still do not paste the registry hostname as a value to copy.
 
 ## 7. How to write a page (workflow)
 

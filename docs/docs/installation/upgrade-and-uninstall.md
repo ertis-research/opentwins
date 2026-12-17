@@ -44,6 +44,10 @@ kubectl get pods -n opentwinsv2 -w
 Keep in mind the following when you change values in an upgrade:
 
 - Changing `timescaledb.auth.postgresPassword` does not change the password stored in the existing database.
+- Changing `grafana.adminPassword` does not change the password stored in the Grafana volume. Change it from Grafana instead.
+- Keep the same `minio.auth.rootPassword`. MinIO can open its stored data only with the credentials it was created with.
+- Changing `dapr.dapr_scheduler.cluster.storageSize` does not resize the existing Dapr Scheduler volumes.
+- Changing `global.opentwinsv2.machineLearning.workloadNamespace` does not move the existing training Jobs, models and inference pipelines. They stay in the previous namespace until you delete them.
 - Changing the Kafka provider, or switching a bundled database to an external one, does not migrate the stored data.
 - Connections keep the settings and image they were created with. Changes to `opentwinsv2.orchestration.*`, such as the Benthos image or the Kafka topic, apply only to connections created afterwards. Recreate the existing ones to apply the changes.
 - Inference pipelines keep the service addresses and worker image they were created with. Save each pipeline again to apply the changes.
@@ -63,16 +67,21 @@ helm uninstall opentwinsv2 -n opentwinsv2
 
 | Resource | Removed by `helm uninstall` |
 |---|---|
-| Volumes of TimescaleDB, Dgraph, Redpanda and Redis | No, delete them to remove the stored data. |
-| Volumes of Mosquitto, Apache Kafka, MinIO, MLflow and kMLOps | Yes, their data is lost. |
+| Pods, Services, ConfigMaps, Secrets and the other resources of the components that the chart deploys | Yes |
+| Volumes of TimescaleDB, Dgraph, Redpanda, Redis, the Dapr Scheduler, Grafana, MinIO and MLflow | No, delete them to remove the stored data. |
+| Volumes of Mosquitto and Apache Kafka | Yes, their data is lost, unless you set `mosquitto.persistence.data.retain` or `opentwinsv2.apacheKafka.persistence.retain` to `true`. |
 | Connection pods, with their ConfigMaps and Secrets | No |
 | Inference pipelines (CronJobs) | No |
 | Models deployed by Bentloy | No |
 | Dapr CRDs | No, Helm never removes CRDs. |
 
+A new installation with the same release name and namespace reuses the volumes that remain. To open the kept MinIO data, install it with the same `minio.auth.rootPassword`.
+
+The Dapr Scheduler volumes hold only the actor reminders, not data that you need to keep. They are the largest volumes of the installation (3 × 16 GiB by default), so delete them to free the disk. A new installation reuses them with their old reminders and their original size, even if you change `dapr.dapr_scheduler.cluster.storageSize`.
+
 :::danger
 
-Back up the volumes that you want to keep before you uninstall. The volumes of Mosquitto, Apache Kafka, MinIO, MLflow and kMLOps are deleted with the release, so trained models and datasets stored in MinIO and MLflow are lost.
+Deleting the volumes deletes the twins, the Things, their time series, the Grafana dashboards, and the trained models and datasets. Back up the volumes that you want to keep before you delete them.
 
 :::
 
@@ -85,13 +94,13 @@ To remove the remaining resources:
    kubectl delete pvc --all -n opentwinsv2
    ```
 
-2. If you installed the machine learning services, delete the inference pipeline CronJobs and the models deployed by Bentloy that remain in the namespace:
+2. If you installed the machine learning services, delete the inference pipeline CronJobs and the models deployed by Bentloy that remain. They are in the release namespace, or in the namespace set in `global.opentwinsv2.machineLearning.workloadNamespace`:
 
    ```bash
    kubectl get cronjobs,deployments,services -n opentwinsv2
    ```
 
-3. If you set `opentwinsv2.orchestration.connectionNamespace`, delete the connection pods in that namespace, or delete the namespace.
+3. If you set `opentwinsv2.orchestration.connectionNamespace` or `global.opentwinsv2.machineLearning.workloadNamespace`, delete the resources that remain in those namespaces, or delete the namespaces.
 
 4. Delete the namespace. This removes everything that remains in it:
 

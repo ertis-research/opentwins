@@ -18,7 +18,7 @@ This page explains how to install the machine learning services, which let you t
 
 Install all these services together, because the OpenTwinsV2 app needs all of them.
 
-All the components share the same MLflow and MinIO, and run in the release namespace (see [Workload namespaces](../configuration.md#machine-learning)). kMLOps and the inference pipelines service store their data in the OpenTwinsV2 PostgreSQL server (TimescaleDB), each one in its own database with its own user. For how these components fit in the platform, see [Architecture](../../overview/architecture.md#data-processing-layer).
+All the components share the same MLflow and MinIO, and run in the release namespace. The workloads that they create, such as training Jobs, models and pipeline CronJobs, can run in another namespace (see [Workload namespaces](../configuration.md#machine-learning)). kMLOps and the inference pipelines service store their data in the OpenTwinsV2 PostgreSQL server (TimescaleDB), each one in its own database with its own user. For how these components fit in the platform, see [Architecture](../../overview/architecture.md#data-processing-layer).
 
 ## Choose a container registry
 
@@ -49,7 +49,7 @@ Kaniko, the tool that builds the model images, only trusts the certificate autho
 
 ## Enable machine learning
 
-Set `tags.machineLearning` to `true` and give Bentloy the registry.
+Set `tags.machineLearning` to `true`, set the MinIO password and give Bentloy the registry.
 
 1. Create a Secret with the registry credentials in the release namespace:
 
@@ -66,6 +66,10 @@ Set `tags.machineLearning` to `true` and give Bentloy the registry.
    tags:
      machineLearning: true
 
+   minio:
+     auth:
+       rootPassword: <minio-password> # The default is "password"
+
    bentloy:
      registry:
        server: <registry-host>        # Host and optional port, without scheme
@@ -73,7 +77,11 @@ Set `tags.machineLearning` to `true` and give Bentloy the registry.
        existingSecret: model-registry # Secret of type kubernetes.io/dockerconfigjson
    ```
 
-   Instead of `existingSecret`, you can set `bentloy.registry.username` and `bentloy.registry.password`, and the chart creates the Secret. Do not commit the password.
+   Instead of `existingSecret`, you can set `bentloy.registry.username` and `bentloy.registry.password`, and the chart creates the Secret. Do not commit the passwords.
+
+   MinIO can open its stored data only with the password it was created with, so keep the same `minio.auth.rootPassword` in every upgrade. See [Credentials](../configuration.md#credentials).
+
+   If you run the workloads in [another namespace](../configuration.md#machine-learning), create the registry Secret in that namespace too.
 
 3. Install or upgrade the release:
 
@@ -108,7 +116,7 @@ global:
 Each external service must meet these requirements:
 
 - **MLflow:** a server with artifact uploads enabled (`--serve-artifacts`) and without authentication, because OpenTwinsV2 cannot send MLflow credentials. It keeps its own artifact storage.
-- **MinIO or S3-compatible storage:** an account allowed to create buckets. Give its credentials in `existingSecret`, or in `accessKey` and `secretKey`.
+- **MinIO or S3-compatible storage:** an account allowed to create buckets. Give its credentials in `existingSecret`, or in `accessKey` and `secretKey`. If you run the workloads in [another namespace](../configuration.md#machine-learning), the `existingSecret` must also exist there.
 
 Switching to an external service does not migrate the stored data.
 
@@ -159,7 +167,7 @@ All the settings of these components are in the `tags`, `global.opentwinsv2.mach
    | Bentloy | `kubectl port-forward -n opentwinsv2 svc/<bentloy-service> 8001:8000` | `http://localhost:8001` |
    | Inference pipelines | `kubectl port-forward -n opentwinsv2 svc/opentwinsv2-inference-pipelines 8002:8000` | `http://localhost:8002` |
 
-   Find the kMLOps and Bentloy Service names with `kubectl get svc -n opentwinsv2`. The MinIO root user is `admin`. Read its password from the MinIO Secret:
+   Find the kMLOps and Bentloy Service names with `kubectl get svc -n opentwinsv2`. The MinIO root user is `admin` by default. Read the credentials from the MinIO Secret:
 
    ```bash
    kubectl get secret opentwinsv2-minio -n opentwinsv2 \

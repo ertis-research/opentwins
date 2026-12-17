@@ -23,17 +23,21 @@ You need:
 
 <!-- TODO: Confirm the tested Kubernetes versions and the recommended node size. -->
 
-As a starting point, plan for at least **4 CPU cores, 8 GiB of RAM and 50 GiB of disk** for the default installation. The databases and the message broker reserve most of these resources:
+As a starting point, plan for at least **4 CPU cores, 8 GiB of RAM and 100 GiB of disk** for the default installation. The default persistent volumes request about 88 GiB in total:
 
 | Component | Default persistent volume | Notes |
 |---|---|---|
+| Dapr Scheduler | 3 × 16 GiB | Stores the actor reminders. Only with the bundled Dapr |
 | Dgraph | 10 GiB (Alpha) + 2 GiB (Zero) | Stores the twins, ontologies and shape graphs |
 | Redpanda | 10 GiB | Reserves 1 CPU core and 2 GiB of memory |
 | TimescaleDB | 8 GiB | Thing Descriptions, event subscriptions and time series |
 | Redis | 8 GiB | Current state of each Thing |
+| Grafana | 1 GiB | Dashboards, data sources and users |
 | Mosquitto | 1 GiB | MQTT broker |
 
-You can reduce the volume sizes before installing. See [Storage](./configuration.md#storage).
+These are requested sizes, **not the space that a new installation uses**. How much disk they take depends on the StorageClass of your cluster. Local provisioners, such as the `local-path` provisioner of k3s, do not enforce the size, so each volume takes only the space of its data, which grows as you use the platform. Thin-provisioned storage, such as Longhorn or Ceph RBD, also allocates the space as the data grows, but it may count the requested size when it checks the free capacity. Cloud disks, such as Amazon EBS, Google Persistent Disk or Azure Disk, allocate the full size when the volume is created, and you pay for all of it.
+
+You can change the volume sizes before installing. See [Storage](./configuration.md#storage).
 
 The [machine learning services](./optional-components/machine-learning.md) are not installed by default. They need more resources and a container registry.
 
@@ -56,30 +60,44 @@ helm repo add ertis https://ertis-research.github.io/helm-charts/
 helm repo update
 ```
 
+### Choose the passwords
+
+Some components have insecure default passwords. Choose your own before you install, and set them in the installation command:
+
+| Credential | Default | Key |
+|---|---|---|
+| TimescaleDB `postgres` user | `password` | `timescaledb.auth.postgresPassword` |
+| Grafana `admin` user | `admin` | `grafana.adminPassword` |
+| MinIO `admin` user (machine learning only) | `password` | `minio.auth.rootPassword` |
+
 :::warning
 
-The default password of the TimescaleDB `postgres` user is `password`. Always set your own with `timescaledb.auth.postgresPassword` in the first installation. Changing it later does not update the password stored in an existing database.
+Set the passwords in the first installation. Each component stores its password when it starts for the first time, so changing the value in a later upgrade does not change it. See [Credentials](./configuration.md#credentials).
 
 :::
 
+### Install the chart
+
 Choose the command that fits your cluster. All of them install the release `opentwinsv2` in the namespace `opentwinsv2`.
 
-### Default installation
+#### Default installation
 
 Use this command on a cluster that does not run Dapr yet:
 
 ```bash
 helm upgrade --install opentwinsv2 ertis/opentwinsv2 -n opentwinsv2 \
-  --set timescaledb.auth.postgresPassword=<your-password>
+  --set timescaledb.auth.postgresPassword=<your-password> \
+  --set grafana.adminPassword=<grafana-admin-password>
 ```
 
-### Cluster that already runs Dapr
+#### Cluster that already runs Dapr
 
 Dapr is a cluster-wide control plane, and a cluster can run only one. If your cluster already has Dapr, for example because another OpenTwinsV2 release installed it, disable the bundled Dapr and Dapr dashboard:
 
 ```bash
 helm upgrade --install opentwinsv2 ertis/opentwinsv2 -n opentwinsv2 \
   --set timescaledb.auth.postgresPassword=<your-password> \
+  --set grafana.adminPassword=<grafana-admin-password> \
   --set dapr.enabled=false \
   --set dapr-dashboard.enabled=false
 ```
@@ -92,7 +110,7 @@ Error: failed to install CRD crds/subscription.yaml: conflict occurred while app
 
 The existing Dapr must be compatible with the version bundled in the chart (Dapr 1.18). See [Existing Dapr installation](./configuration.md#existing-dapr-installation).
 
-### With machine learning enabled
+#### With machine learning enabled
 
 Use this command to also install MLflow, MinIO, kMLOps, Bentloy and the inference pipelines service. Bentloy needs a container registry where it can push the images of the models. First, create a Secret with the registry credentials in the release namespace:
 
@@ -108,14 +126,16 @@ Then install the chart with the machine learning services:
 ```bash
 helm upgrade --install opentwinsv2 ertis/opentwinsv2 -n opentwinsv2 \
   --set timescaledb.auth.postgresPassword=<your-password> \
+  --set grafana.adminPassword=<grafana-admin-password> \
   --set tags.machineLearning=true \
+  --set minio.auth.rootPassword=<minio-password> \
   --set bentloy.registry.server=<registry-host> \
   --set bentloy.registry.existingSecret=model-registry
 ```
 
 See [Machine learning](./optional-components/machine-learning.md) for how to choose a registry and other options.
 
-### Using a values file
+#### Using a values file
 
 For repeatable installations and upgrades, keep your settings in a values file instead of `--set` flags. For example, `my-values.yaml`:
 
@@ -136,6 +156,9 @@ grafana:
 # Uncomment to install the machine learning services
 # tags:
 #   machineLearning: true
+# minio:
+#   auth:
+#     rootPassword: <minio-password>
 # bentloy:
 #   registry:
 #     server: <registry-host>
@@ -176,13 +199,9 @@ kubectl get svc opentwinsv2-grafana -n opentwinsv2
 
 The `PORT(S)` column shows the mapping, for example `80:31234/TCP`. Open `http://<node-ip>:<node-port>` in your browser, where `<node-ip>` is the address of any node of the cluster.
 
-Log in with the default user `admin` and password `admin`.
+Log in with the user `admin` and the password that you set in `grafana.adminPassword`. If you did not set one, the password is `admin`, and Grafana asks you to change it at the first login.
 
-:::warning
-
-Change the Grafana admin password. Grafana asks you to change it at the first login. To set it at installation time instead, use `grafana.adminPassword`, as in the values file above.
-
-:::
+To change the Grafana password after the installation, change it from Grafana. To keep it out of your values file, store it in a Secret and set `grafana.admin.existingSecret`.
 
 The other components are reachable only from inside the cluster by default. To send data from devices outside the cluster to the MQTT broker, or to call the OpenTwinsV2 API directly, expose them as described in [Exposure and ports](./configuration.md#exposure-and-ports). To open an administration interface temporarily, use `kubectl port-forward`.
 
@@ -222,6 +241,7 @@ The chart deploys the following components in the release namespace:
 | Runtime | Dapr control plane |
 | User interface | Grafana with the OpenTwinsV2 app and the Unity panel plugin |
 | Administration tools | Kafka UI, Ratel (Dgraph UI) and Dapr dashboard |
+| Machine learning (optional) | MLflow, MinIO, kMLOps, Bentloy and the inference pipelines service. See [Machine learning](./optional-components/machine-learning.md) |
 
 :::info[Redpanda license]
 

@@ -161,19 +161,41 @@ The chart creates a Role and a RoleBinding in that namespace, so that the Orches
 
 The connection pods use the `jeffail/benthos:latest` image by default. For reproducible deployments, pin a specific tag in `opentwinsv2.orchestration.benthosWorker.image.tag`. Changes to the image apply only to connections created afterwards.
 
+All settings: `opentwinsv2.orchestration` in [values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml).
+
 ### Machine learning
 
-The [machine learning services](./optional-components/machine-learning.md) always create their workloads in the release namespace:
+The [machine learning services](./optional-components/machine-learning.md) create these workloads:
 
 - kMLOps runs each training as a Kubernetes Job.
-- Bentloy builds the image of each model with a Kaniko Job, and deploys each served model as a Deployment with its Service.
+- Bentloy builds the image of each model with a Kaniko Job, deploys each served model as a Deployment with its Service, and deletes models with another Job.
 - The inference pipelines service runs each pipeline as a CronJob.
 
-Unlike the connections, this namespace cannot be changed. Each service reads it from an environment variable that the chart sets to the release namespace (`KUBERNETES_NAMESPACE` in kMLOps and the inference pipelines service, `K8S_NAMESPACE` in Bentloy), and the chart grants the Kubernetes permissions of these services only in the release namespace.
+By default, they run in the release namespace. To run them in another namespace, shared by the three services, create it first and set `global.opentwinsv2.machineLearning.workloadNamespace`:
 
-Make sure the release namespace has enough resources for them. The model Deployments and the pipeline CronJobs are not part of the Helm release, so `helm uninstall` does not remove them. See [Uninstall](./upgrade-and-uninstall.md#uninstall).
+```bash
+kubectl create namespace opentwinsv2-ml
+```
 
-All settings: `opentwinsv2.orchestration` in [values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml).
+```yaml
+global:
+  opentwinsv2:
+    machineLearning:
+      workloadNamespace: opentwinsv2-ml
+```
+
+The services themselves (MLflow, MinIO, kMLOps, Bentloy and the inference pipelines service) stay in the release namespace. The workloads reach them through their fully qualified names. With a workload namespace:
+
+- The chart creates the Roles, RoleBindings and the MinIO credentials Secret in that namespace. The user who installs the chart must be allowed to create Roles, RoleBindings and Secrets there.
+- The Secrets that you provide yourself, `bentloy.registry.existingSecret` and `global.opentwinsv2.machineLearning.externalMinio.existingSecret`, must also exist in that namespace, with the same name.
+- The pipeline workers use the default ServiceAccount of that namespace and no image pull secrets, so their image must be public or pullable by that ServiceAccount.
+- If you use an external MLflow, MinIO or Kafka broker instead of the bundled one, it must be reachable from that namespace.
+
+Changing the namespace does not move existing workloads, they stay in the previous namespace until you delete them.
+
+Make sure the namespace of the workloads has enough resources for them. The model Deployments and the pipeline CronJobs are not part of the Helm release, so `helm uninstall` does not remove them. See [Uninstall](./upgrade-and-uninstall.md#uninstall).
+
+All settings: `global.opentwinsv2.machineLearning.workloadNamespace` in [values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml).
 
 ## Exposure and ports
 
@@ -231,22 +253,25 @@ All settings: the `service` section of each component in [values.yaml](https://g
 
 ## Storage
 
-The databases and brokers store their data in persistent volumes. The default sizes are:
+The databases, the brokers and Grafana store their data in persistent volumes. The default sizes are:
 
 | Component | Size | Key |
 |---|---|---|
+| Dapr Scheduler (only with the bundled Dapr) | 16 GiB for each of its 3 replicas | `dapr.dapr_scheduler.cluster.storageSize` |
 | Dgraph Alpha | 10 GiB | `dgraph.alpha.persistence.size` |
 | Dgraph Zero | 2 GiB | `dgraph.zero.persistence.size` |
 | Redpanda | 10 GiB | `redpanda.storage.persistentVolume.size` |
 | TimescaleDB | 8 GiB | `timescaledb.persistence.size` |
 | Redis | 8 GiB | `redis.persistence.size` |
 | Apache Kafka (only with the `kafka` provider) | 8 GiB | `opentwinsv2.apacheKafka.persistence.size` |
+| Grafana | 1 GiB | `grafana.persistence.size` |
 | Mosquitto | 1 GiB | `mosquitto.persistence.data.size` |
 | MinIO (machine learning) | 8 GiB | `minio.persistence.size` |
 | MLflow (machine learning) | 1 GiB | `mlflow.persistence.size` |
-| kMLOps (machine learning) | 1 GiB | `kmlops.persistence.size` |
 
 Dgraph Alpha stores the twins, ontologies and shape graphs. Increase its volume if you plan to store large knowledge graphs. Redpanda keeps the events of the data pipelines, and TimescaleDB keeps the time series of every Thing, so size them for your data rate and retention. Redpanda stops accepting new events when its free space falls below 5 GiB, so do not make its volume smaller than 10 GiB.
+
+The Dapr Scheduler stores the actor reminders that the OpenTwinsV2 services use. If its volumes fill up, the Scheduler fails with `database space exceeded` and the reminders stop working, so do not reduce its size much. Upgrades keep the size of the existing Scheduler volumes; to enlarge them, you must recreate the Scheduler.
 
 For example, to give Dgraph, TimescaleDB and Redpanda more space:
 
@@ -266,6 +291,8 @@ redpanda:
 
 All volumes use the default StorageClass of the cluster. To use another one, set the `storageClass` key next to each `size`. Set the sizes before the first installation: most storage classes do not let you shrink a volume, and some cannot grow it.
 
+`helm uninstall` keeps most volumes, so that you do not lose data by accident. The Mosquitto and Apache Kafka volumes are deleted with the release unless you set `mosquitto.persistence.data.retain` or `opentwinsv2.apacheKafka.persistence.retain` to `true`. See [Uninstall](./upgrade-and-uninstall.md#uninstall).
+
 All settings: the `persistence` (or `storage`) section of each component in [values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml) and in the documentation of each subchart.
 
 ## Credentials
@@ -276,7 +303,7 @@ Change the default credentials before you install OpenTwinsV2:
 |---|---|---|
 | TimescaleDB `postgres` user | `password` | `timescaledb.auth.postgresPassword` |
 | Grafana admin | `admin` / `admin` | `grafana.adminUser`, `grafana.adminPassword` |
-| MinIO root user (machine learning) | `admin` and a random password | `minio.auth.rootUser`, `minio.auth.rootPassword` |
+| MinIO root user (machine learning) | `admin` / `password` | `minio.auth.rootUser`, `minio.auth.rootPassword` |
 | Databases of kMLOps and the inference pipelines | Random password | `opentwinsv2.machineLearningDatabase.password` |
 
 ```yaml
@@ -286,9 +313,22 @@ timescaledb:
 
 grafana:
   adminPassword: <grafana-admin-password>
+
+# Only with the machine learning services
+minio:
+  auth:
+    rootPassword: <minio-password>
 ```
 
-Changing `timescaledb.auth.postgresPassword` after the first installation does not update the password stored in the database. Random passwords are generated once and kept across upgrades. Do not commit passwords to version control: keep them in a separate values file or pass them with `--set`.
+Some passwords are stored when a component starts for the first time, and changing the value later has no effect:
+
+- Changing `timescaledb.auth.postgresPassword` after the first installation does not update the password stored in the database.
+- Changing `grafana.adminPassword` after the first start does not update the password stored in the Grafana volume. Change it from Grafana instead. To keep the Grafana password out of your values file, store it in a Secret and set `grafana.admin.existingSecret`.
+- MinIO can open its stored data only with the credentials it was created with. Keep the same `minio.auth.rootPassword` in every upgrade, and when you reinstall over a kept volume.
+
+The chart stores the MinIO credentials in the Secret `<release>-minio`, which MinIO, MLflow and kMLOps read. Set them only with `minio.auth.rootUser` and `minio.auth.rootPassword`: the installation fails if you change `minio.auth.existingSecret` or its key names.
+
+Random passwords are generated once and kept across upgrades. Do not commit passwords to version control: keep them in a separate values file or pass them with `--set`.
 
 :::warning
 
@@ -298,13 +338,13 @@ Several components have no authentication by default:
 - Mosquitto accepts anonymous connections.
 - Kafka UI gives full access to anyone who can reach it (`kafka-ui.yamlApplicationConfig.auth.type: disabled`).
 - Redis has no password, and the Kafka-compatible broker has no TLS or authentication.
-- Dgraph has no access control. It accepts administrative operations from the private network ranges in `dgraph.alpha.configFile`; narrow them to the ranges of your cluster if you can.
+- Dgraph has no access control, and it accepts administrative operations, such as schema changes, from any address (`whitelist: 0.0.0.0/0,::/0` in `dgraph.alpha.configFile`). This is safe only while Dgraph Alpha stays inside the cluster. If you expose it, narrow the list to the pod network of your cluster.
 
 Keep these components inside the cluster, or expose them only on trusted networks. See [Project status](../overview/project-status.md).
 
 :::
 
-All settings: `timescaledb.auth`, `grafana`, `minio.auth` and `opentwinsv2.machineLearningDatabase` in [values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml).
+All settings: `timescaledb.auth`, `grafana.adminUser`, `grafana.adminPassword`, `grafana.admin`, `minio.auth` and `opentwinsv2.machineLearningDatabase` in [values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml).
 
 ## MQTT broker
 
@@ -338,6 +378,7 @@ The following tables list the values specific to OpenTwinsV2. The values of thir
 | Key | Default | Description |
 |---|---|---|
 | `tags.machineLearning` | `false` | Install the machine learning services. See [Machine learning](./optional-components/machine-learning.md). |
+| `global.opentwinsv2.machineLearning.workloadNamespace` | `""` | Namespace of the machine learning workloads. Empty uses the release namespace. See [Machine learning workloads](#machine-learning). |
 | `global.opentwinsv2.kafka.provider` | `redpanda` | Kafka-compatible broker: `redpanda`, `kafka` or `external`. |
 | `global.opentwinsv2.kafka.externalBrokers` | `""` | Comma-separated `host:port` list, used only with `external`. |
 | `opentwinsv2.apacheKafka.image.tag` | `4.4.0` | Apache Kafka version, used only with `kafka`. |

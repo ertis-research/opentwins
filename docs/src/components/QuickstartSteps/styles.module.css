@@ -1,0 +1,221 @@
+.wrapper {
+  margin: 2rem 0;
+}
+
+.core {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+
+.optionalRow {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.card {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--ifm-color-primary);
+  border-radius: 12px;
+  background: var(--ifm-background-surface-color);
+  transition: background-color 0.15s ease;
+}
+
+.card:hover,
+.card:focus-within {
+  background: var(--ifm-color-emphasis-100);
+}
+
+.optional {
+  border: 2px dashed var(--ifm-color-emphasis-400);
+  background: var(--ifm-color-emphasis-100);
+}
+
+.optional .icon {
+  color: var(--ifm-color-emphasis-700);
+}
+
+/* Optional cards already have a tinted background: tint them a little more on hover */
+.optional:hover,
+.optional:focus-within {
+  background: var(--ifm-color-emphasis-200);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1rem 1rem 0.5rem;
+  color: var(--ifm-font-color-base);
+  text-decoration: none;
+  border-radius: 10px 10px 0 0;
+}
+
+/* Stretch the main link over the whole card; the footer link sits above it. */
+.main::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+}
+
+.main:hover {
+  color: var(--ifm-font-color-base);
+  text-decoration: none;
+}
+
+.main:focus-visible {
+  outline: none;
+}
+
+.main:focus-visible::after {
+  outline: 3px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+.icon {
+  display: inline-flex;
+  color: var(--ifm-color-primary);
+}
+
+.title {
+  font-weight: 700;
+  font-size: 1.05rem;
+  line-height: 1.3;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.letter {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--ifm-color-emphasis-300);
+  color: var(--ifm-font-color-base);
+  font-size: 0.8rem;
+}
+
+.text {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--ifm-color-emphasis-800);
+}
+
+.footer {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  padding: 0 1rem 0.75rem;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.card:hover .footer,
+.card:focus-within .footer {
+  opacity: 1;
+}
+
+.learn {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.learn:focus-visible {
+  outline: 3px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.arrow {
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  color: var(--ifm-color-primary);
+}
+
+.optionalHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.optionalHeader .arrow {
+  color: var(--ifm-color-emphasis-500);
+}
+
+.downArrow svg {
+  transform: rotate(90deg);
+}
+
+.optionalLabel {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ifm-color-emphasis-700);
+}
+
+/* Touch devices cannot hover: always show the footer link. */
+@media (hover: none) {
+  .footer {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 768px) {
+  .core {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .coreArrow svg {
+    transform: rotate(90deg);
+  }
+
+  .coreArrow {
+    padding: 0.25rem 0;
+  }
+
+  .optionalRow {
+    grid-template-columns: 1fr;
+  }
+
+  .footer {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .footer {
+    transition: none;
+  }
+
+  .card:hover,
+  .card:focus-within {
+    transform: none;
+  }
+}
+
+/* Docusaurus adds a top margin to consecutive list items in Markdown content */
+.wrapper .core > li,
+.wrapper .optionalRow > li {
+  margin: 0;
+}

@@ -122,6 +122,8 @@ All events in OpenTwinsV2 follow the [CloudEvents](https://cloudevents.io/) spec
 
 The following table lists the events that each component produces:
 
+<!-- TODO: the inference pipeline source will change from urn:model:<model> to the ID of the pipeline Thing (urn:inference-pipelines:<slug>). Update this row when it changes. -->
+
 | Producer | `type` | `source` | `data` |
 |---|---|---|---|
 | Connection | `<input>:telemetry`, for example `mqtt:telemetry` | ID of the connection | The original message |

@@ -84,3 +84,13 @@ OpenTwinsV2 is not production-ready yet. Before you use it, read [Project status
 The concepts, modeling approach and architecture of OpenTwinsV2 are described in the following article. If you use OpenTwinsV2 in your research, please cite it:
 
 > Robles, J., Infante, S., Martín, C., & Díaz, M. (2026). Composite Digital Twins: From Formalization to a Scalable, Semantic Graph-Based Architecture with OpenTwins. *IEEE Transactions on Software Engineering*. [https://doi.org/10.1109/TSE.2026.3727063](https://doi.org/10.1109/TSE.2026.3727063)
+
+```bibtex
+@article{robles2026composite,
+  title={Composite Digital Twins: From Formalization to a Scalable, Semantic Graph-Based Architecture with OpenTwins},
+  author={Robles, Julia and Infante, Sergio and Mart{\'\i}n, Cristian and D{\'\i}az, Manuel},
+  journal={IEEE Transactions on Software Engineering},
+  year={2026},
+  publisher={IEEE}
+}
+```

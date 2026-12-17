@@ -1,0 +1,146 @@
+{
+  "@context": "https://www.w3.org/2022/wot/td/v1.1",
+  "id": "urn:demo:workshop:andon-1",
+  "title": "Line 1 andon light",
+  "description": "Stack light on line 1. It turns red when Press 1 overheats or when the failure model predicts that Press 1 is going to fail.",
+  "properties": {
+    "overheating": {
+      "observable": true,
+      "type": "boolean",
+      "default": false,
+      "title": "Overheating",
+      "description": "Whether Press 1 is overheating. Set by the OVERHEATING and TEMPERATURE_NORMAL events.",
+      "forms": []
+    },
+    "failurePredicted": {
+      "observable": true,
+      "type": "boolean",
+      "default": false,
+      "title": "Failure predicted",
+      "description": "Whether the failure model predicts that Press 1 is going to fail. Set by the FAILURE_PREDICTION events of the optional machine learning part.",
+      "forms": []
+    },
+    "alarm": {
+      "observable": true,
+      "readOnly": true,
+      "type": "boolean",
+      "default": false,
+      "title": "Alarm",
+      "description": "True when at least one of overheating and failurePredicted is true.",
+      "otv2:jsonLogic": {
+        "or": [
+          {
+            "var": "overheating"
+          },
+          {
+            "var": "failurePredicted"
+          }
+        ]
+      },
+      "forms": []
+    },
+    "color": {
+      "observable": true,
+      "readOnly": true,
+      "type": "string",
+      "default": "green",
+      "title": "Light colour",
+      "description": "red when the alarm is on, green otherwise.",
+      "otv2:jsonLogic": {
+        "if": [
+          {
+            "or": [
+              {
+                "var": "overheating"
+              },
+              {
+                "var": "failurePredicted"
+              }
+            ]
+          },
+          "red",
+          "green"
+        ]
+      },
+      "forms": []
+    }
+  },
+  "otv2:subscribedEvents": [
+    {
+      "otv2:event": "OVERHEATING",
+      "otv2:type": "application/json",
+      "otv2:source": [
+        "urn:demo:workshop:press-1"
+      ],
+      "otv2:autoEmitState": false
+    },
+    {
+      "otv2:event": "TEMPERATURE_NORMAL",
+      "otv2:type": "application/json",
+      "otv2:source": [
+        "urn:demo:workshop:press-1"
+      ],
+      "otv2:autoEmitState": false
+    },
+    {
+      "otv2:event": "FAILURE_PREDICTION",
+      "otv2:type": "application/json",
+      "otv2:autoEmitState": false
+    }
+  ],
+  "otv2:rules": {
+    "recordOverheating": {
+      "otv2:if": {
+        "==": [
+          {
+            "var": "eventName"
+          },
+          "OVERHEATING"
+        ]
+      },
+      "otv2:then": {
+        "otv2:updateState": {
+          "overheating": {
+            "value": true
+          }
+        }
+      }
+    },
+    "recordNormalTemperature": {
+      "otv2:if": {
+        "==": [
+          {
+            "var": "eventName"
+          },
+          "TEMPERATURE_NORMAL"
+        ]
+      },
+      "otv2:then": {
+        "otv2:updateState": {
+          "overheating": {
+            "value": false
+          }
+        }
+      }
+    },
+    "recordFailurePrediction": {
+      "otv2:if": {
+        "==": [
+          {
+            "var": "eventName"
+          },
+          "FAILURE_PREDICTION"
+        ]
+      },
+      "otv2:then": {
+        "otv2:updateState": {
+          "failurePredicted": {
+            "value": {
+              "var": "payload.outputs.failure"
+            }
+          }
+        }
+      }
+    }
+  }
+}

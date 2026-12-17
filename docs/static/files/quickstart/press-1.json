@@ -1,0 +1,91 @@
+{
+  "@context": "https://www.w3.org/2022/wot/td/v1.1",
+  "id": "urn:demo:workshop:press-1",
+  "title": "Press 1",
+  "description": "Hydraulic press on line 1 of the Malaga plant",
+  "properties": {
+    "rpm": {
+      "observable": true,
+      "type": "number",
+      "default": 1500,
+      "forms": []
+    },
+    "pressure": {
+      "observable": true,
+      "type": "number",
+      "unit": "kPa",
+      "default": 101.3,
+      "forms": []
+    },
+    "vibration": {
+      "observable": true,
+      "type": "number",
+      "default": 0.3,
+      "forms": []
+    },
+    "temperature": {
+      "observable": true,
+      "type": "number",
+      "unit": "°C",
+      "default": 70,
+      "forms": []
+    }
+  },
+  "events": {
+    "OVERHEATING": {
+      "description": "The temperature is above 90°C.",
+      "forms": []
+    },
+    "TEMPERATURE_NORMAL": {
+      "description": "The temperature is 90°C or less.",
+      "forms": []
+    }
+  },
+  "otv2:subscribedEvents": [
+    {
+      "otv2:event": "mqtt:telemetry",
+      "otv2:type": "application/json",
+      "otv2:source": [
+        "urn:connections:mqtt:demo-workshop"
+      ],
+      "otv2:autoEmitState": false
+    }
+  ],
+  "otv2:rules": {
+    "copyTelemetryToState": {
+      "otv2:if": {
+        "==": [{ "var": "eventName" }, "mqtt:telemetry"]
+      },
+      "otv2:then": {
+        "otv2:updateState": {
+          "rpm": { "value": { "var": "payload.rpm" } },
+          "pressure": { "value": { "var": "payload.pressure" } },
+          "vibration": { "value": { "var": "payload.vibration" } },
+          "temperature": { "value": { "var": "payload.temperature" } }
+        }
+      }
+    },
+    "detectOverheating": {
+      "otv2:if": {
+        "and": [
+          { "==": [{ "var": "eventName" }, "mqtt:telemetry"] },
+          { ">": [{ "var": "payload.temperature" }, 90] }
+        ]
+      },
+      "otv2:then": {
+        "otv2:emitEvent": [{ "event": "OVERHEATING" }]
+      }
+    },
+    "detectNormalTemperature": {
+      "otv2:if": {
+        "and": [
+          { "==": [{ "var": "eventName" }, "mqtt:telemetry"] },
+          { "<=": [{ "var": "payload.temperature" }, 90] }
+        ]
+      },
+      "otv2:then": {
+        "otv2:emitEvent": [{ "event": "TEMPERATURE_NORMAL" }]
+      }
+    }
+  }
+}

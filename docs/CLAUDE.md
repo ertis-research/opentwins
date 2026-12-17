@@ -27,7 +27,7 @@ Each stub page has frontmatter, an H1, a one-sentence summary, a `:::note` "This
 
 ```
 docs/
-  quickstart.mdx                      Smart lamp reacting to MQTT telemetry, end to end
+  quickstart.mdx                      Malaga plant demo subset (Press 1, andon light, line twin), optional ML part; files in assets/quickstart/
   overview/                           introduction, concepts, architecture, grafana-app-tour, project-status, glossary
   installation/                       install, optional-components/ (machine-learning), configuration, upgrade-and-uninstall
   guides/
@@ -121,7 +121,7 @@ docs/
 - kMLOps: no GPU; training logs are kept about 60 s after a job ends.
 
 **Open questions — confirm with the user before stating as fact**
-1. How a Thing reacts to inference pipeline predictions. Presumably the output topic must be `opentwinsv2.events` and the event type must be listed in `otv2:subscribedEvents`; verify against the Events service.
+1. ~~How a Thing reacts to inference pipeline predictions~~ Resolved (Dec 2026, from code): the pipeline output topic must be `opentwinsv2.events`, and the Thing lists the event type in `otv2:subscribedEvents`. The Events service routes by type only (`EventProcessor.cs`). `otv2:source` is an exact match and optional (`ThingLogicManager.cs`). **Planned change (Dec 2026):** prediction events will use the ID of the pipeline Thing (`urn:inference-pipelines:<slug>`) as their CloudEvent source, instead of the current `urn:model:<ml_model>`. Until the user confirms the change is released, do not document the source of predictions as a value to filter on; leave a TODO where it matters (quickstart ML subscription, architecture event table, use-predictions-in-things).
 2. The canonical MLflow artifact path for deployed models (`model` vs `ludwig-model`).
 3. The Grafana access URL and default credentials after installation.
 4. Whether PVCs are deleted on `helm uninstall` (the chart README and `values.yaml` disagree).

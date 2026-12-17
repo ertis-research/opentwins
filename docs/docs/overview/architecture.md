@@ -13,7 +13,7 @@ This page describes the architecture of OpenTwinsV2, its components and how data
 <div style={{display: 'flex', flexWrap: 'wrap', gap: '1.5rem', alignItems: 'flex-start'}}>
 <div style={{flex: '1 1 380px'}}>
 
-OpenTwinsV2 is a set of open-source microservices that run on Kubernetes. Services communicate through events. Each [Thing](./core-concepts.md#things) runs as an independent actor that keeps its state in sync with the real world, and each [twin](./core-concepts.md#twins) is a knowledge graph, stored in a graph database, that gives a group of Things structure and meaning. The figure shows the reference architecture, organized in four layers:
+OpenTwinsV2 is a set of open-source microservices that run on Kubernetes. Services communicate through events. Each [Thing](./concepts.md#things) runs as an independent actor that keeps its state in sync with the real world, and each [twin](./concepts.md#twins) is a knowledge graph, stored in a graph database, that gives a group of Things structure and meaning. The figure shows the reference architecture, organized in four layers:
 
 - The **presentation layer** contains the components that users and external systems interact with: the user interface, visualization services, 3D rendering and AR/VR, and the API they consume.
 - The **logic layer** contains the core of the platform: the services that manage Things and twins, and the orchestration service that coordinates them.
@@ -77,7 +77,7 @@ By default, the structured database and the time-series database are the same Po
 
 - **Message brokers.** Devices publish their data to a broker. OpenTwinsV2 deploys an MQTT broker (Mosquitto) by default. Connections can also read from brokers that you run yourself, such as Kafka, RabbitMQ (AMQP) or NATS.
 - **Data pipelines.** A Kafka-compatible broker (Redpanda by default) carries all events between components.
-- **Connections.** Each connection is a [Benthos](https://github.com/redpanda-data/benthos) pod that reads from one source, wraps each message in a CloudEvent and publishes it to the data pipelines. Connections are [resource Things](./core-concepts.md#resource-things).
+- **Connections.** Each connection is a [Benthos](https://github.com/redpanda-data/benthos) pod that reads from one source, wraps each message in a CloudEvent and publishes it to the data pipelines. Connections are [resource Things](./concepts.md#resource-things).
 - **Machine learning (optional).** kMLOps trains models and registers them in MLflow, with MinIO as artifact storage. Bentloy builds and serves the models registered in MLflow. The inference pipelines service runs each [inference pipeline](../guides/inference-pipelines/create-an-inference-pipeline.md) as a scheduled Kubernetes job that calls a served model and publishes the prediction as an event. To enable these components, see [Machine learning](../installation/optional-components/machine-learning.md).
 
 ### Differences from the architecture diagram
@@ -87,7 +87,7 @@ The [architecture diagram](#architecture-diagram) shows the reference design of 
 | In the figure | In the current implementation |
 |---|---|
 | **OpenTwins API** (Python) | Not available yet. For now, the [Orchestration service](#logic-layer) acts as the API gateway and routes requests to the Things and Twins services. A dedicated API that adds authentication and authorization is planned. |
-| The orchestration service deploys **WoT things services** and **twins services** on demand | The Orchestration service deploys [connections](./core-concepts.md#resource-things) on demand. On-demand deployment of Things and Twins services is planned; for now, they are deployed once, with the platform. |
+| The orchestration service deploys **WoT things services** and **twins services** on demand | The Orchestration service deploys [connections](./concepts.md#resource-things) on demand. On-demand deployment of Things and Twins services is planned; for now, they are deployed once, with the platform. |
 | Not shown | The [Events service](#logic-layer) routes events from the data pipelines to the Things that subscribe to them. |
 | **Data pipelines** on Apache Kafka | A Kafka-compatible broker: Redpanda by default, or Apache Kafka. |
 | **Data mapping services** (Kafka Streams) | Not available yet. |
@@ -109,7 +109,7 @@ The following steps describe the path of a message from a device to the state of
 
 There are two variations of this flow:
 
-- **Fast path.** If the subscription is marked with `otv2:autoEmitState`, the Events service does not deliver the event to the Thing. It publishes the event data to the `thing.state.changed` topic instead, and the data is stored in the time-series database. See [Behaviour](./core-concepts.md#behaviour).
+- **Fast path.** If the subscription is marked with `otv2:autoEmitState`, the Events service does not deliver the event to the Thing. It publishes the event data to the `thing.state.changed` topic instead, and the data is stored in the time-series database. See [Behaviour](./concepts.md#behaviour).
 - **HTTP.** You can send data to a Thing with an HTTP request instead of a broker. The Things service delivers the request directly to the Thing actor, as an event of type `api:update`, without going through the data pipelines. See [Send data over HTTP](../guides/connections/send-data-over-http.md).
 
 ## Event model
@@ -141,7 +141,7 @@ For the full event format, see [Event format](../reference/event-format.md).
 
 ## Storage and infrastructure dependencies
 
-OpenTwinsV2 is installed with a Helm chart that deploys the services and their dependencies. The following table lists the versions included in OpenTwinsV2 chart version 0.0.6 (app version 0.0.1). The chart version is the version of the Helm chart that deploys each component; the app version is the version of the component itself.
+OpenTwinsV2 is installed with a Helm chart that deploys the services and their dependencies. The following table lists the versions included in OpenTwinsV2 chart version 0.0.7 (app version 0.0.1). The chart version is the version of the Helm chart that deploys each component; the app version is the version of the component itself.
 
 <div className="fixed-columns-table">
 
@@ -149,7 +149,7 @@ OpenTwinsV2 is installed with a Helm chart that deploys the services and their d
 |---|---|---|---|
 | [Dapr](https://dapr.io/) | Service invocation, virtual actors, publish and subscribe, and state management | 1.18.4 | 1.18.4 |
 | [Redpanda](https://www.redpanda.com/) | Data pipelines (default Kafka-compatible broker) | 26.2.3 | 26.2.2 |
-| [Apache Kafka](https://kafka.apache.org/) | Data pipelines (alternative to Redpanda) | 0.0.6 | 4.4.0 |
+| [Apache Kafka](https://kafka.apache.org/) | Data pipelines (alternative to Redpanda) | 0.0.7 | 4.4.0 |
 | [Eclipse Mosquitto](https://mosquitto.org/) | MQTT broker for devices | 5.1.0 | 2.1.2 |
 | [TimescaleDB](https://www.tigerdata.com/timescaledb) | PostgreSQL database for Thing Descriptions and event subscriptions, and time series | 0.13.10 | 2.30.0 |
 | [Redis](https://redis.io/) | Actor state (Dapr state store) | 0.34.32 | 8.10.1 |
@@ -165,11 +165,11 @@ The machine learning components are optional:
 
 | Dependency | Used for | Chart version | App version |
 |---|---|---|---|
-| [MLflow](https://mlflow.org/) | Model registry and experiment tracking | 0.0.1 | 3.18.0 |
+| [MLflow](https://mlflow.org/) | Model registry and experiment tracking | 0.0.2 | 3.18.0 |
 | [MinIO](https://min.io/) | Artifact storage for MLflow | 0.14.0 | 2025.10.15 |
-| kMLOps | Model training | 0.0.3 | 0.0.1 |
-| Bentloy | Model serving | 0.0.2 | 0.0.1 |
-| Inference pipelines service | Scheduled inference | 0.0.6 | 0.0.1 |
+| kMLOps | Model training | 0.0.4 | 0.0.1 |
+| Bentloy | Model serving | 0.0.3 | 0.0.1 |
+| Inference pipelines service | Scheduled inference | 0.0.7 | 0.0.1 |
 
 </div>
 

@@ -18,8 +18,8 @@ A digital twin is a digital representation of a real asset, process or system. I
 
 OpenTwinsV2 is built around this idea of composition. It separates two concerns:
 
-- **Synchronization with the real world.** Each real or virtual entity is represented by a [Thing](./core-concepts.md#things), described with a W3C Web of Things (WoT) Thing Description. A Thing receives data, keeps its current state and reacts to events. Things form a decentralized network that mirrors the real environment.
-- **Representation and meaning.** A [twin](./core-concepts.md#twins) is a knowledge graph whose nodes reference Things and whose edges describe how they relate. A twin stores structure and metadata, not high-frequency telemetry. It gives a view of the environment for a specific purpose.
+- **Synchronization with the real world.** Each real or virtual entity is represented by a [Thing](./concepts.md#things), described with a W3C Web of Things (WoT) Thing Description. A Thing receives data, keeps its current state and reacts to events. Things form a decentralized network that mirrors the real environment.
+- **Representation and meaning.** A [twin](./concepts.md#twins) is a knowledge graph whose nodes reference Things and whose edges describe how they relate. A twin stores structure and metadata, not high-frequency telemetry. It gives a view of the environment for a specific purpose.
 
 Because a twin only references Things, the same Thing can take part in several twins, each built for a different purpose. Each twin is also exposed as a Thing, so you can include a twin in other twins. With the same mechanisms you can model a single entity, a hierarchy of parts, or the interaction of independent systems.
 
@@ -69,13 +69,13 @@ The following table summarizes the main differences:
 
 :::warning
 
-OpenTwinsV2 is not production-ready yet. Before you use it, read [Project status and known limitations](./project-status.md).
+OpenTwinsV2 is not production-ready yet. Before you use it, read [Project status](./project-status.md).
 
 :::
 
 ## Next steps
 
-- Learn the vocabulary of the platform in [Core concepts](./core-concepts.md).
+- Learn the vocabulary of the platform in [Concepts](./concepts.md).
 - See how the services fit together in [Architecture](./architecture.md).
 - Install the platform with [Install OpenTwinsV2](../installation/install.md), then follow the [Quickstart](../quickstart.mdx).
 

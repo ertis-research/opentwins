@@ -2,7 +2,7 @@
 sidebar_position: 2
 ---
 
-# Core concepts
+# Concepts
 
 This page explains the main concepts used throughout OpenTwinsV2, from Things and Thing Descriptions to twins, ontologies and resource Things.
 

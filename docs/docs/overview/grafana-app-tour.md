@@ -1,5 +1,6 @@
 ---
 sidebar_position: 4
+title: Grafana app tour
 ---
 
 import ThemedImage from '@theme/ThemedImage';

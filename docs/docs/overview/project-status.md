@@ -2,13 +2,13 @@
 sidebar_position: 5
 ---
 
-# Project status and known limitations
+# Project status
 
 This page summarizes the current maturity of OpenTwinsV2 and the limitations you should be aware of before using it.
 
-## Project status
+## Current status
 
-OpenTwinsV2 is under active development. The current release is app version 0.0.1, installed with Helm chart version 0.0.6. Until version 1.0, APIs, Thing Description extensions and Helm values can change between releases without a migration path.
+OpenTwinsV2 is under active development. The current release is app version 0.0.1, installed with Helm chart version 0.0.7. Until version 1.0, APIs, Thing Description extensions and Helm values can change between releases without a migration path.
 
 :::warning
 
@@ -48,7 +48,7 @@ None of the APIs require authentication: the core services (Things, Twins, Event
 Until the authenticated API is available, follow these practices:
 
 - Do not expose the services outside the cluster. Restrict access with Kubernetes network policies or a firewall.
-- Change the default credentials of the bundled databases when you install OpenTwinsV2. See [Configuration](../installation/configuration.md).
+- Set your own passwords for TimescaleDB, Grafana and, with the machine learning services, MinIO when you install OpenTwinsV2. See [Choose the passwords](../installation/install.md#choose-the-passwords).
 
 ### Things
 

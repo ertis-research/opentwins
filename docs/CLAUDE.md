@@ -28,7 +28,7 @@ Each stub page has frontmatter, an H1, a one-sentence summary, a `:::note` "This
 ```
 docs/
   quickstart.mdx                      Smart lamp reacting to MQTT telemetry, end to end
-  overview/                           introduction, core-concepts, architecture, grafana-app-tour, project-status, glossary
+  overview/                           introduction, concepts, architecture, grafana-app-tour, project-status, glossary
   installation/                       install, optional-components/ (machine-learning), configuration, upgrade-and-uninstall
   guides/
     twins/                            create-a-twin(.mdx), create-a-twin-from-an-ontology, model-relationships, explore-a-twin, import-and-export-twins

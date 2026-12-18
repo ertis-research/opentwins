@@ -31,7 +31,7 @@ docs/
   overview/                           introduction, concepts, architecture, grafana-app-tour, project-status, glossary
   installation/                       install, optional-components/ (machine-learning), configuration, upgrade-and-uninstall
   guides/
-    twins/                            create-a-twin(.mdx), create-a-twin-from-an-ontology, model-relationships, explore-a-twin, import-and-export-twins
+    twins/                            create-a-twin(.mdx), create-a-twin-from-an-ontology, model-relationships, explore-a-twin, import-and-export-twins, delete-a-twin
     things/
       domain-things/                  create-a-thing(.mdx), describe-a-thing, react-to-events, automate-with-rules, derived-properties, link-and-compose-things, manage-things
       resource-things.md              intro to resource Things, links to Connections and Inference pipelines
@@ -60,6 +60,7 @@ docs/
 - **Links:** use relative file links (`../connections/connect-mqtt.md`), not URLs. Link only to pages that exist. Always link the first mention of a concept to its Overview or Guide page.
 - **Code blocks:** always set the language (`bash`, `json`, `yaml`, `turtle`, `sparql`, `python`, `http`). Use realistic IDs such as `urn:dev:plant:pump-1`. Never paste real internal IPs, credentials or the private registry hostname as values to copy.
 - **Diagrams:** the main architecture figure is an image from the author's paper (`overview/img/architecture.png`, provided by the user). Do not replace it with Mermaid. Use Mermaid for other conceptual diagrams and flows. Figures provided by the user are converted from PDF to PNG with Inkscape at 200 dpi with a white background (`--export-background=white --export-background-opacity=1`); never extract figures from the paper yourself. The user provides dark-mode versions of the figures (`<name>-dark.png`); never generate them or use CSS filters. When both exist, show them with `import ThemedImage from '@theme/ThemedImage';` and `<ThemedImage sources={{light: require('./img/x.png').default, dark: require('./img/x-dark.png').default}} />` (GitHub-style `#gh-dark-mode-only` fragments do not work here). Until a dark version exists, use only the light one. Do not add a diagram of the device-to-Thing data flow; the user will provide one later. Tall figures go in a two-column flex layout next to their text.
+- **App pages:** in each page, link the first mention of a page of the Grafana app to its section in the app tour, keeping the bold label: `[**Twins**](../../overview/grafana-app-tour.md#twins)`. Sections: `#overview`, `#twins`, `#things`, `#resources`, `#semantics`.
 - **UI labels:** write them in **bold**, exactly as the app shows them (e.g. **Add thing**, **Create twin**, **Run now**). Navigation paths use ›: **Resources › Connections**.
 
 ## 5. Terminology
@@ -97,7 +98,7 @@ docs/
 **Domain model**
 - Thing ID format: `urn:<namespace>:<name>` (regex `^urn:[A-Za-z0-9][A-Za-z0-9-]{0,31}:\S+$`).
 - `otv2:` extension fields: `otv2:subscribedEvents` (`otv2:event`, `otv2:source`, `otv2:autoEmitState`), `otv2:rules` (`otv2:if` JSON Logic; `otv2:then` with `otv2:updateState`, `otv2:emitEvent`, `otv2:invokeAction`), and `properties.<p>.otv2:jsonLogic` for derived properties.
-- Twin relationships: associative, aggregation (`otv2:hasPart`), composition (`otv2:hasChild`). Links alone do not propagate state; events do.
+- Twin relationships: associative, aggregation (`otv2:hasPart`), composition (`otv2:hasChild`). Links alone do not propagate state; events do. **Planned change (Dec 2026):** the type is chosen by exact match on `otv2:hasChild` / `otv2:hasPart`; today `ThingBuilder.MapRelToEdge` matches substrings (`child`, `parent`, `contains`, `part`, `component`). Document the exact match; leave a TODO until the user confirms the release. **Also planned:** WoT links will be marked in the twin JSON-LD to tell them apart from twin relationships (static) — links are dynamic. Pages with TODOs to review then: `guides/twins/model-relationships.md`, `guides/twins/create-a-twin.mdx`.
 - **Resource Things** are Things that OpenTwinsV2 runs as workloads: connections (`urn:connections:<input>:<identifier>`) and inference pipelines (`urn:inference-pipelines:<slug>`). Models are not resource Things.
 - Grafana app navigation: Overview, Twins, Things, **Resources** (Connections, Inference Pipelines, Models), **Semantics** (Ontologies, Validation, Query).
 
@@ -127,6 +128,20 @@ docs/
 4. Whether PVCs are deleted on `helm uninstall` (the chart README and `values.yaml` disagree).
 5. ~~Container images on a private registry~~ Resolved (Dec 2026): the user confirmed the images referenced by the chart (`docker.ertis.uma.es/...`) are public; install steps need no pull secret. Still do not paste the registry hostname as a value to copy.
 
+## 6b. Pending product changes (documented ahead of the code)
+
+The user documents some features before they exist. When the user asks "what is missing?" or "¿qué me falta?", answer from this list. Each item has a TODO or `PENDING FRONT-END` comment in the pages; find them with `grep -rn "PENDING FRONT-END\|TODO" docs/`. Remove an item once the user confirms it is released, after checking the pages against the code.
+
+**Front-end (the user implements them):**
+- **Twins page: new UI.** Redesigned to work exactly like the Overview canvas, without nested twins. `guides/twins/explore-a-twin.md` (View a twin) already describes it; today the page uses the old knowledge graph viewer.
+- **Twins page: Reload / auto-refresh.** A `RefreshPicker` labelled **Reload**, default 10 s, like the Thing details page (`ThingDetailsScene.ts`). It does not exist yet (`TwinsListRenderer` does not enable `showReloadButton`, and there is no auto-refresh). Documented in `guides/twins/explore-a-twin.md` and `overview/grafana-app-tour.md`.
+
+**Backend:**
+- Relationship type by exact match on `otv2:hasChild` / `otv2:hasPart` (see §6, Domain model). Page: `guides/twins/model-relationships.md`.
+- WoT links marked in the twin JSON-LD (see §6, Domain model). Pages: `guides/twins/model-relationships.md`, `guides/twins/create-a-twin.mdx`.
+- Prediction events with the pipeline Thing ID as source (see §6, Open questions 1).
+- Thing state history in TimescaleDB (see §6, Device data flow).
+
 ## 7. How to write a page (workflow)
 
 **Agents to use:**
@@ -135,7 +150,7 @@ docs/
 
 1. Read the stub and its TODO comments, plus this file.
 2. Research only what the page needs, in the source repos listed in §6. The code is the source of truth over READMEs and comments. The user prefers delegating repository analysis to **Haiku Explore agents** (`model: haiku`) running in parallel. Use them for broad searches, and read key files yourself before stating details.
-3. Check UI labels in the front-end code (`src/pages/**`) or the running app.
+3. Check UI labels and behaviour in the front-end code (`src/pages/**`) or the running app (local or dev instance). **The code is the source of truth, not screenshots or other doc pages.** Existing screenshots (`overview/img/app-*.png`) and already written pages (e.g. the Grafana app tour) can be out of date: never infer behaviour from them, and when they disagree with the code, follow the code and tell the user. Defaults such as auto-refresh intervals (`autoRefreshInterval` in each `*Scene.ts`) and conditional buttons (props like `showReloadButton`) must be checked in the code.
 4. Write the page following §4 and §5. Use runnable examples; prefer the existing samples in `opentwinsv2/examples/` and `kmlops/examples/`.
 5. Add links to related pages that already exist, and to the "Next steps" where relevant.
 6. Verify: run `yarn build` in this folder (`docs/`). It must end with `[SUCCESS]` and report no broken links. Optionally run `yarn start` and open `/docs/v2/...`.

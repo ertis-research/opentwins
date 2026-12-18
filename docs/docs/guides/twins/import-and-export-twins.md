@@ -19,7 +19,3 @@ This page is under construction.
 ## Export a twin
 
 <!-- TODO: Turtle, JSON-LD, N-Quads. -->
-
-## Delete a twin
-
-<!-- TODO: Delete twin and its effect on Things. -->

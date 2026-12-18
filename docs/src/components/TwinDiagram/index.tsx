@@ -363,7 +363,7 @@ export default function TwinDiagram(): ReactNode {
         <li><LegendBox kind="model" /> Model</li>
         <li><LegendLine kind="composition" /> Composition (hasChild)</li>
         <li><LegendLine kind="event" /> Event</li>
-        <li><LegendLine kind="call" /> Reads or calls (pipeline)</li>
+        <li><LegendLine kind="call" /> Calls (pipeline)</li>
       </ul>
     </div>
   );

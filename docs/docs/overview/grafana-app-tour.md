@@ -55,7 +55,9 @@ The canvas is read-only. To change an element, open its page.
 
 The **Twins** page lists your twins. Select a twin to see its knowledge graph. From the toolbar, you can:
 
-- **Reload twin** to show its latest version.
+<!-- PENDING FRONT-END (Dec 2026): Reload control on the Twins page not added yet. See CLAUDE.md, "Pending front-end changes". -->
+
+- **Reload** to reload the twin and the state of its Things. By default, it reloads every 10 seconds.
 - **View JSON-LD** to see the twin as JSON-LD and copy it.
 - **Export** the twin as **Turtle (TTL)**, **JSON-LD** or **N-Quads**.
 - **Delete twin**.

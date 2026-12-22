@@ -12,7 +12,7 @@ This page explains how to upgrade an existing OpenTwinsV2 deployment and how to 
 
    ```bash
    helm repo update
-   helm search repo ertis/opentwinsv2 --versions
+   helm search repo ertis/opentwinsv2 --versions --devel
    ```
 
 2. Check the chart version that is installed now:
@@ -24,10 +24,10 @@ This page explains how to upgrade an existing OpenTwinsV2 deployment and how to 
 3. Upgrade the release with the same values file that you used to install it:
 
    ```bash
-   helm upgrade opentwinsv2 ertis/opentwinsv2 -n opentwinsv2 -f my-values.yaml
+   helm upgrade opentwinsv2 ertis/opentwinsv2 --devel -n opentwinsv2 --timeout 10m -f my-values.yaml
    ```
 
-   To install a specific chart version, add `--version <chart-version>`.
+   `--devel` selects the latest version, including pre-releases such as `2.0.0-alpha.1`. To install a specific chart version, use `--version <chart-version>` instead, for example `--version 2.0.0-alpha.1`.
 
 :::warning
 
@@ -35,7 +35,7 @@ Always pass your values file, or the same `--set` flags, to `helm upgrade`. Valu
 
 :::
 
-After the upgrade, Helm runs the same Jobs as in the installation: one creates any missing database tables, and the other restarts the OpenTwinsV2 services. Watch the pods until they are running again:
+After the upgrade, Helm runs the same Jobs as in the installation: they create any missing database tables, restart the OpenTwinsV2 services and initialise the twins schema in Dgraph. Watch the pods until they are running again:
 
 ```bash
 kubectl get pods -n opentwinsv2 -w
@@ -53,7 +53,7 @@ Keep in mind the following when you change values in an upgrade:
 - Inference pipelines keep the service addresses and worker image they were created with. Save each pipeline again to apply the changes.
 - Changing the tag of the Apache Kafka image (`opentwinsv2.apacheKafka.image.tag`) upgrades or downgrades Kafka over the stored data. Downgrades may not be supported.
 
-<!-- TODO: Add version-specific upgrade notes when OpenTwinsV2 has its first release. -->
+2.0.0-alpha.1 is the first release of OpenTwinsV2, so there are no version-specific upgrade notes yet.
 
 ## Uninstall
 

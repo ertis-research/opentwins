@@ -16,7 +16,7 @@ This page explains how to install the machine learning services, which let you t
 | Bentloy | Builds container images of the models registered in MLflow with Kaniko, deploys them and serves predictions | MLflow and a container registry |
 | Inference pipelines service | Runs each [inference pipeline](../../guides/inference-pipelines/create-an-inference-pipeline.md) on a schedule: reads the state of Things, calls a model served by Bentloy and publishes the prediction as an event | Bentloy, Things service, Kafka and PostgreSQL |
 
-Install all these services together, because the OpenTwinsV2 app needs all of them.
+Install all these services together. The OpenTwinsV2 app enables its machine learning pages only when it knows the addresses of kMLOps, Bentloy and the inference pipelines service; the chart sets them when it installs these services. Until then, **Resources › Models** and **Resources › Inference Pipelines** show the notice **Machine Learning is not configured**.
 
 All the components share the same MLflow and MinIO, and run in the release namespace. The workloads that they create, such as training Jobs, models and pipeline CronJobs, can run in another namespace (see [Workload namespaces](../configuration.md#machine-learning)). kMLOps and the inference pipelines service store their data in the OpenTwinsV2 PostgreSQL server (TimescaleDB), each one in its own database with its own user. For how these components fit in the platform, see [Architecture](../../overview/architecture.md#data-processing-layer).
 
@@ -86,7 +86,7 @@ Set `tags.machineLearning` to `true`, set the MinIO password and give Bentloy th
 3. Install or upgrade the release:
 
    ```bash
-   helm upgrade --install opentwinsv2 ertis/opentwinsv2 -n opentwinsv2 -f my-values.yaml
+   helm upgrade --install opentwinsv2 ertis/opentwinsv2 --devel -n opentwinsv2 --timeout 10m -f my-values.yaml
    ```
 
 ## Use an external MLflow or MinIO
@@ -139,6 +139,7 @@ opentwinsv2:
 - kMLOps trains on CPU only; GPUs are not supported yet.
 - Training pods install Python packages when they start, so they need outbound access to PyPI.
 - The release name must not contain `mlflow` or `minio` when the bundled MLflow or MinIO is deployed.
+- `opentwinsv2.connectionString` cannot be used with kMLOps or the inference pipelines service. Use `opentwinsv2.externalTimescaledb` instead.
 - The chart copies the service addresses and the worker image to each inference pipeline when you create it. After changing them, save the existing pipelines again.
 
 :::
@@ -155,7 +156,7 @@ All the settings of these components are in the `tags`, `global.opentwinsv2.mach
 
    Look for the `mlflow`, `minio`, `kmlops`, `bentloy` and `inference-pipelines` pods.
 
-2. In the OpenTwinsV2 app, open **Resources › Models** and **Resources › Inference Pipelines**. Both pages load without errors.
+2. In the OpenTwinsV2 app, open **Resources › Models** and **Resources › Inference Pipelines**. Both pages load without errors. If they show **Machine Learning is not configured**, the app does not have the addresses of the services: check that `opentwinsv2.grafanaApp.enabled` is `true` and restart the Grafana pod. See [Grafana and the OpenTwinsV2 app](../configuration.md#grafana-and-the-opentwinsv2-app).
 
 3. Optionally, open the services from your computer. The services are reachable only from inside the cluster by default, so use `kubectl port-forward`. After an installation or upgrade, Helm prints these commands with the exact Service names:
 

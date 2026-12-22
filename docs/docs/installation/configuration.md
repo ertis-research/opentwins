@@ -9,17 +9,19 @@ This page describes the most common Helm values used to configure an OpenTwinsV2
 You configure the deployment with Helm values. Keep them in a values file, for example `my-values.yaml`, and pass it to every installation and upgrade:
 
 ```bash
-helm upgrade --install opentwinsv2 ertis/opentwinsv2 -n opentwinsv2 -f my-values.yaml
+helm upgrade --install opentwinsv2 ertis/opentwinsv2 --devel -n opentwinsv2 --timeout 10m -f my-values.yaml
 ```
 
 You can also set single values with `--set key=value`, but a values file is easier to review and to reuse in upgrades.
+
+The current release, `2.0.0-alpha.1`, is a pre-release, so every `helm` command that selects the chart needs `--devel` or `--version 2.0.0-alpha.1`. See [Install the chart](./install.md#install-the-chart).
 
 :::tip[All settings are in values.yaml]
 
 Every setting of the chart is documented with a comment in **[values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml)**. To get the file for the chart version you install, run:
 
 ```bash
-helm show values ertis/opentwinsv2 > my-values.yaml
+helm show values ertis/opentwinsv2 --devel > my-values.yaml
 ```
 
 Edit the copy and keep only the values that you change. Each section of this page ends with the part of `values.yaml` that it covers.
@@ -289,7 +291,7 @@ redpanda:
       size: 20Gi
 ```
 
-All volumes use the default StorageClass of the cluster. To use another one, set the `storageClass` key next to each `size`. Set the sizes before the first installation: most storage classes do not let you shrink a volume, and some cannot grow it.
+All volumes use the default StorageClass of the cluster. To use another one, set the storage class key of each component. Its name depends on the subchart: for example, `opentwinsv2.apacheKafka.persistence.storageClass` or `grafana.persistence.storageClassName`. Check the documentation of each subchart. Set the sizes before the first installation: most storage classes do not let you shrink a volume, and some cannot grow it.
 
 `helm uninstall` keeps most volumes, so that you do not lose data by accident. The Mosquitto and Apache Kafka volumes are deleted with the release unless you set `mosquitto.persistence.data.retain` or `opentwinsv2.apacheKafka.persistence.retain` to `true`. See [Uninstall](./upgrade-and-uninstall.md#uninstall).
 
@@ -363,12 +365,52 @@ The connection pods must be able to reach your broker.
 
 All settings: `mosquitto` in [values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml). The Mosquitto subchart is the [bjw-s app-template](https://github.com/bjw-s-labs/helm-charts/tree/main/charts/other/app-template) chart.
 
+## Grafana and the OpenTwinsV2 app
+
+The chart installs Grafana with two plugins: the OpenTwinsV2 app (`ertis-opentwinsv2-app`, version 2.0.0-alpha.1), downloaded from its GitHub release, and the Unity panel (`ertis-unity-panel`, version 1.0.0). Both plugins are unsigned, so the chart allows them in `grafana."grafana.ini".plugins.allow_loading_unsigned_plugins`. The app requires Grafana 12.3 or later.
+
+The chart also configures the app for you. It creates a ConfigMap, `<release>-opentwinsv2-grafana-app`, with a Grafana [provisioning file](https://grafana.com/docs/grafana/latest/administration/provisioning/#plugins) that enables the app and points it to the services of the release:
+
+- The OpenTwinsV2 API is the Orchestration service of the release.
+- The kMLOps, Bentloy and inference pipelines URLs are set only when the [machine learning services](./optional-components/machine-learning.md) are installed.
+
+The app appears as a top-level entry of the Grafana navigation menu (`grafana."grafana.ini"."navigation.app_sections"`).
+
+To point the app to other endpoints, for example external services, set the URL values below. If you add plugins or ConfigMap mounts to Grafana, keep the entries of the chart in `grafana.plugins` and `grafana.extraConfigmapMounts`, because Helm replaces lists instead of merging them.
+
+| Key | Default | Description |
+|---|---|---|
+| `opentwinsv2.grafanaApp.enabled` | `true` | Configure the app automatically. |
+| `opentwinsv2.grafanaApp.orgId` | `1` | Grafana organization where the app is configured. |
+| `opentwinsv2.grafanaApp.apiUrl` | `""` | Root URL of the OpenTwinsV2 API. Empty uses the Orchestration service of the release. |
+| `opentwinsv2.grafanaApp.mlApiUrl` | `""` | Root URL of kMLOps, without `/api`. Empty uses the kMLOps of the release when it is installed. |
+| `opentwinsv2.grafanaApp.bentloyApiUrl` | `""` | Root URL of the Bentloy gateway. Empty uses the Bentloy of the release when it is installed. |
+| `opentwinsv2.grafanaApp.inferencePipelinesApiUrl` | `""` | Root URL of the inference pipelines API. Empty uses the one of the release when it is installed. |
+
+All settings: `opentwinsv2.grafanaApp` and `grafana` in [values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml).
+
+## Temporary patches
+
+The alpha release includes two temporary patches that work around features that the services do not provide yet. They are enabled by default and **will be removed in the beta release**, so do not build on them.
+
+- **Twins schema initialisation:** a Job that runs after each installation and upgrade. It waits until Dgraph and the Twins service are ready and creates the Dgraph schema of the twins. If you disable it, initialise the schema yourself with `PUT /graphdb/init` on the Twins service.
+- **State writer:** a Benthos Deployment that reads the Thing state changes published by the Events service and stores them in TimescaleDB. It uses the same image as the connection pods (`opentwinsv2.orchestration.benthosWorker.image`) and the TimescaleDB credentials of the release. It is not deployed when the release has no TimescaleDB.
+
+| Key | Default | Description |
+|---|---|---|
+| `opentwinsv2.temporaryPatches.twinsSchemaInit.enabled` | `true` | Run the twins schema initialisation Job. |
+| `opentwinsv2.temporaryPatches.twinsSchemaInit.activeDeadlineSeconds` | `600` | Maximum time the Job may run. If it runs longer, the Job fails, and so does the Helm command. |
+| `opentwinsv2.temporaryPatches.eventsFastPathBenthos.enabled` | `true` | Deploy the state writer. |
+| `opentwinsv2.temporaryPatches.eventsFastPathBenthos.sslMode` | `disable` | SSL mode of the TimescaleDB connection: `disable`, `require`, `verify-ca` or `verify-full`. |
+
+All settings: `opentwinsv2.temporaryPatches` in [values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml).
+
 ## Values reference
 
 The complete, commented list of values is in **[values.yaml](https://github.com/ertis-research/helm-charts/blob/main/opentwinsv2/values.yaml)**. Get the file for your chart version with:
 
 ```bash
-helm show values ertis/opentwinsv2
+helm show values ertis/opentwinsv2 --devel
 ```
 
 The following tables list the values specific to OpenTwinsV2. The values of third-party components, such as Grafana, Redpanda, Dgraph, Redis or TimescaleDB, are set under their own key (for example `grafana.*`) and are documented in each subchart. See the versions in [Architecture](../overview/architecture.md#storage-and-infrastructure-dependencies).
@@ -412,7 +454,7 @@ The Things, Twins, Events and Orchestration services share the same settings. Re
 |---|---|---|
 | `opentwinsv2.<service>.replicaCount` | `1` | Number of pods. |
 | `opentwinsv2.<service>.image.repository` | OpenTwinsV2 image | Container image of the service. |
-| `opentwinsv2.<service>.image.tag` | `0.0.1` | Version of the service. |
+| `opentwinsv2.<service>.image.tag` | `""` | Version of the service. Empty uses the chart `appVersion` (`2.0.0-alpha.1`). |
 | `opentwinsv2.<service>.service.type` | `ClusterIP` | Kubernetes Service type. |
 | `opentwinsv2.<service>.service.nodePort` | `""` | Node port. Empty lets Kubernetes assign one. |
 | `opentwinsv2.<service>.dapr.appId` | `""` | Dapr application ID. Empty uses `<release>-<service>-service`. |
@@ -426,6 +468,17 @@ The Things, Twins, Events and Orchestration services share the same settings. Re
 | `opentwinsv2.orchestration.kafka.topic` | `opentwinsv2.events` | Topic where connections publish their events. It must match the topic of the Events service. |
 | `opentwinsv2.orchestration.benthosWorker.image.repository` | `jeffail/benthos` | Image of the connection pods. |
 | `opentwinsv2.orchestration.benthosWorker.image.tag` | `latest` | Tag of the connection image. Pin it for reproducible deployments. |
+
+### Job images
+
+The Jobs that run after each installation and upgrade use public images. Change them to use a private mirror.
+
+| Key | Default | Description |
+|---|---|---|
+| `opentwinsv2.restartJob.image.repository` | `alpine/k8s` | Image of the Job that restarts the OpenTwinsV2 services. Any image with `kubectl` works. |
+| `opentwinsv2.restartJob.image.tag` | `1.38.0` | Tag of the restart Job image. |
+| `opentwinsv2.dbInitJob.image.repository` | `postgres` | Image of the Jobs that initialise PostgreSQL. It needs `psql` and `pg_isready`. |
+| `opentwinsv2.dbInitJob.image.tag` | `15-alpine` | Tag of the database Job image. |
 
 ### Components
 

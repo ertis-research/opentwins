@@ -14,7 +14,7 @@ This page is under construction.
 
 ## Check the connection pod
 
-<!-- TODO: Kubernetes Pod tab. -->
+<!-- TODO: Connection tab (pod status, Configuration, Details, Activity). -->
 
 ## Review the configuration
 

@@ -8,7 +8,7 @@ This page summarizes the current maturity of OpenTwinsV2 and the limitations you
 
 ## Current status
 
-OpenTwinsV2 is under active development. The current release is app version 0.0.1, installed with Helm chart version 0.0.7. Until version 1.0, APIs, Thing Description extensions and Helm values can change between releases without a migration path.
+OpenTwinsV2 is under active development. The current release is **2.0.0-alpha.1**, the first pre-release of OpenTwinsV2. The services, the Grafana app and the Helm chart share this version. During the alpha and beta releases, APIs, Thing Description extensions and Helm values can change between releases without a migration path.
 
 :::warning
 
@@ -56,7 +56,7 @@ Until the authenticated API is available, follow these practices:
 
 ### Semantics
 
-- The **Validation** page of the Grafana app is not available yet. Validate twins against shape graphs through the REST API instead. See [Validate with SHACL](../guides/semantics/validate-with-shacl.md).
+- The Grafana app has no validation page yet. Validate twins against shape graphs through the REST API instead. See [Validate with SHACL](../guides/semantics/validate-with-shacl.md).
 - You can export twins as N-Quads, but you cannot export ontologies in that format. Use Turtle or JSON-LD instead.
 
 ### Connections

@@ -34,6 +34,8 @@ Select a node to open its details:
 
 From the details, select **Center in view** to center the canvas on the node, or **Open thing** to open the page of the Thing in a new tab. To arrange the nodes again, select **Relayout** in the canvas controls.
 
+<!-- REVIEW (import/export rewrite, Dec 2026): Export button: formats and labels. -->
+
 The toolbar above the canvas has these buttons:
 
 - **Reload** reloads the twin and its state now. Open its menu to change how often it reloads by itself, from 5 seconds to 5 minutes, or to turn it off.
@@ -64,6 +66,8 @@ The state of a twin is the current state of its Things, that is, the values of t
 <TabItem value="api" label="REST API">
 
 These examples call the Orchestration service through a port forward. See [Using the REST API](../../quickstart.mdx#definition) in the Quickstart. URL-encode the IDs in the path.
+
+<!-- REVIEW (import/export rewrite, Dec 2026): this relies on the JSON-LD export including the Thing state (ExportService.cs today). Check it after the rewrite, or use another endpoint. -->
 
 Get the twin with its current state. The JSON-LD export of a twin includes the current value of the properties of each Thing:
 

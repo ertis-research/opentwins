@@ -8,7 +8,7 @@ OpenTwinsV2 is an open-source platform for building composite digital twins: com
 
 :::info
 
-OpenTwinsV2 and this documentation are under active development. For the current release, choose **v1** in the version menu at the top of the page.
+This documentation covers OpenTwinsV2 **2.0.0-alpha.1**, a pre-release under active development. For the documentation of OpenTwins v1, choose **v1** in the version menu at the top of the page.
 
 :::
 

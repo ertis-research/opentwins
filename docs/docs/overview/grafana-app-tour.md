@@ -32,11 +32,23 @@ The app has its own menu bar at the top of each page. It contains the following 
 | **Twins** | | Create, explore, import and export twins. |
 | **Things** | | Create, inspect and edit Things. |
 | **Resources** | **Connections**, **Inference Pipelines**, **Models** | Manage the services that OpenTwinsV2 deploys for you. |
-| **Semantics** | **Ontologies**, **Validation**, **Query** | Manage ontologies and query twins. |
+| **Semantics** | **Ontologies**, **Query** | Manage ontologies and query twins. |
 
 **Resources** and **Semantics** are menus: select them to choose a page. When one of their pages is open, the menu shows both names, for example **Resources / Connections**. In this documentation, navigation paths use ›, for example **Resources › Connections**.
 
 Select **OpenTwinsV2**, on the left of the menu bar, to return to the **Overview** page.
+
+## Roles and permissions
+
+What you can do in the app depends on your role in the Grafana organization. The app hides the actions that your role does not allow, and the platform rejects them if you try them in another way.
+
+| Grafana role | What you can do |
+|---|---|
+| **Viewer** | Browse every page, explore twins and Things, export twins and ontologies, reload data and send test predictions with **Try it**. |
+| **Editor** | Everything a Viewer can do, plus create, edit, import and delete twins, Things, connections, inference pipelines, ontologies and models. Run, pause and resume inference pipelines, train and deploy models, and run SPARQL queries in **Semantics › Query**. |
+| **Admin** | Everything an Editor can do, plus change the configuration of the app. |
+
+The `admin` user that the installation creates is an Admin. To give other users access, add them to the Grafana organization with the role they need. If a Viewer opens a page that creates or changes something, the app shows the notice **This action requires the Editor role**.
 
 ## Overview
 
@@ -59,6 +71,8 @@ The **Twins** page lists your twins. Select a twin to see its knowledge graph. F
 
 - **Reload** to reload the twin and the state of its Things. By default, it reloads every 10 seconds.
 - **View JSON-LD** to see the twin as JSON-LD and copy it.
+<!-- REVIEW (import/export rewrite, Dec 2026): Export formats and labels. -->
+
 - **Export** the twin as **Turtle (TTL)**, **JSON-LD** or **N-Quads**.
 - **Delete twin**.
 
@@ -70,6 +84,8 @@ To create a twin, select **Add twin**. The twin editor opens, where you build th
 - In **From scratch** mode, add Things that already exist from the **Existing Things** list, or create a **New Thing** or a **Context node**. You can also right-click the canvas.
 - Connect nodes by dragging from one node to another, or with **Add relationship...** in the node menu. A relationship can be associative, an aggregation or a composition, and you can save a relationship between two Things as a WoT link.
 - Select **Create twin** when the graph is ready.
+
+<!-- REVIEW (import/export rewrite, Dec 2026): Import menu and formats. -->
 
 To import a twin from a Turtle file instead, select **Import › Turtle (TTL)**.
 
@@ -98,6 +114,8 @@ Select a Thing to open its details. The tabs on the left show each part of the T
 | **Rules & Logic** | The rules of the Thing. You can write them with a guided editor or as JSON. |
 | **Raw JSON** | The Thing Description, in the OpenTwinsV2 format or in the standard W3C format. |
 
+In the header of the details page, **Reload** reloads the Thing now, or at the interval that you choose. By default, it reloads every 10 seconds.
+
 <Screenshot name="thing-details" alt="Details of a Thing, Overview tab" />
 
 <Screenshot name="thing-rules" alt="Details of a Thing, Rules and Logic tab" />
@@ -112,11 +130,15 @@ The **Resources** menu contains the services that OpenTwinsV2 deploys and manage
 
 **Resources › Connections** lists your connections. To create one, select **Add connection**, choose the input (**MQTT broker**, **Kafka cluster** or **Other Benthos input**) and fill in the broker addresses, topics and authentication.
 
-A connection is a resource Thing, so its details page has the same tabs as any other Thing. It also has a **Kubernetes Pod** tab, which shows the logs, containers and configuration of the pod that runs the connection.
+Each connection card shows the status of the pod that runs the connection: **Running**, **Starting**, **Failed**, **Stopped** or **Unknown**.
+
+A connection is a resource Thing, so its details page has the same tabs as any other Thing. It also has a **Connection** tab, which shows the status of the pod and when it started, the **Configuration** of the connection, the **Details** of the pod (its name, namespace, ConfigMap and containers) and its **Activity**, the log of the pod. Like every details page, it has a **Reload** control in the header: select it to reload the page now, or choose how often it reloads by itself. By default, it reloads every 10 seconds.
 
 <Screenshot name="connections" alt="Connections page with the list of connections" />
 
-<Screenshot name="connection-details" alt="Details of a connection, Kubernetes Pod tab" />
+<!-- TODO: retake app-connection-details.png and app-connection-details-dark.png: the "Kubernetes Pod" tab is now the "Connection" tab (app f8356ba). -->
+
+<Screenshot name="connection-details" alt="Details of a connection, Connection tab" />
 
 For more information, see [How connections work](../guides/connections/how-connections-work.md).
 
@@ -124,7 +146,9 @@ For more information, see [How connections work](../guides/connections/how-conne
 
 **Resources › Inference Pipelines** lists your inference pipelines. To create one, select **Add pipeline**, then choose the schedule, the deployed model, the input Things and properties, the fixed values and the output events.
 
-The **Pipeline** tab of a pipeline shows its latest runs, the Things it reads from and the events it publishes. From there you can **Run now**, **Pause** or **Resume** the pipeline. Use the icons in the header to edit, duplicate or delete it.
+Each pipeline card shows whether the pipeline is **Active** or **Paused**.
+
+The **Pipeline** tab of a pipeline shows its latest runs, the Things it reads from and the events it publishes. From there you can **Run now**, **Pause** or **Resume** the pipeline. In the header, **Reload** reloads the pipeline, and the icons edit, duplicate or delete it.
 
 <Screenshot name="pipelines" alt="Inference Pipelines page with the list of pipelines" />
 
@@ -133,6 +157,8 @@ The **Pipeline** tab of a pipeline shows its latest runs, the Things it reads fr
 For more information, see [Create an inference pipeline](../guides/inference-pipelines/create-an-inference-pipeline.md) and [Manage inference pipelines](../guides/inference-pipelines/manage-inference-pipelines.md).
 
 ### Models
+
+The machine learning services are optional. If they are not installed, **Resources › Inference Pipelines** and **Resources › Models** show the notice **Machine Learning is not configured**. See [Machine learning](../installation/optional-components/machine-learning.md).
 
 **Resources › Models** lists your machine learning models. To go there from the inference pipelines, select **Manage models**. To train a model, select **Add model**, upload a CSV file and choose which columns to use as inputs and which one to predict.
 
@@ -154,10 +180,6 @@ The **Semantics** menu contains the pages that work with ontologies and with the
 
 For more information, see [Manage ontologies](../guides/semantics/manage-ontologies.md).
 
-### Validation
-
-**Semantics › Validation** is not available yet. To validate twins against shape graphs, use the REST API. See [Validate with SHACL](../guides/semantics/validate-with-shacl.md).
-
 ### Query
 
 **Semantics › Query** runs SPARQL queries on a twin or an ontology. Choose the structure (**Twin** or **Ontology**) and the element to query, then write the query:
@@ -165,7 +187,9 @@ For more information, see [Manage ontologies](../guides/semantics/manage-ontolog
 - **Query builder** lets you build the query by choosing the variables, the `WHERE` statements and the `FILTER` statements.
 - **Raw** lets you write the SPARQL query yourself.
 
-Select **Run query** to see the results.
+Select **Run query** to see the results. Running queries requires the Editor role.
+
+The app does not have a validation page yet. To validate twins against shape graphs, use the REST API. See [Validate with SHACL](../guides/semantics/validate-with-shacl.md).
 
 <Screenshot name="query" alt="Query page with the SPARQL query builder" />
 

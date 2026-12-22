@@ -34,7 +34,7 @@ const coreSteps: Step[] = [
     title: 'Design',
     text: 'Decide which parts of the real system the twin represents.',
     href: '#design',
-    learnMore: '/docs/v2/overview/concepts',
+    learnMore: '/docs/overview/concepts',
     icon: (
       <svg {...iconProps}>
         <path d="M12 20h9" />
@@ -47,7 +47,7 @@ const coreSteps: Step[] = [
     title: 'Define',
     text: 'Create the Things and the twin that describes them.',
     href: '#definition',
-    learnMore: '/docs/v2/guides/things/domain-things/create-a-thing',
+    learnMore: '/docs/guides/things/domain-things/create-a-thing',
     icon: (
       <svg {...iconProps}>
         <path d="M12 2l9 5-9 5-9-5z" />
@@ -61,7 +61,7 @@ const coreSteps: Step[] = [
     title: 'Connect',
     text: 'Connect the devices that send data to the Things.',
     href: '#connection',
-    learnMore: '/docs/v2/guides/connections/how-connections-work',
+    learnMore: '/docs/guides/connections/how-connections-work',
     icon: (
       <svg {...iconProps}>
         <path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" />
@@ -74,7 +74,7 @@ const coreSteps: Step[] = [
     title: 'Visualize',
     text: 'Show the data in the most useful way.',
     href: '#visualization',
-    learnMore: '/docs/v2/guides/dashboards/visualize-thing-data',
+    learnMore: '/docs/guides/dashboards/visualize-thing-data',
     icon: (
       <svg {...iconProps}>
         <path d="M4 20V10" />
@@ -93,7 +93,7 @@ const optionalSteps: Step[] = [
     title: 'Predict with machine learning',
     text: 'Train a model and run it on a schedule with an inference pipeline.',
     href: '#machine-learning',
-    learnMore: '/docs/v2/guides/inference-pipelines/create-an-inference-pipeline',
+    learnMore: '/docs/guides/inference-pipelines/create-an-inference-pipeline',
     icon: (
       <svg {...iconProps}>
         <path d="M3 17l6-6 4 4 8-8" />
@@ -106,8 +106,8 @@ const optionalSteps: Step[] = [
     letter: 'B',
     title: 'Add semantics',
     text: 'Describe your domain with an ontology and build twins from it.',
-    href: '/docs/v2/guides/twins/create-a-twin-from-an-ontology',
-    learnMore: '/docs/v2/guides/semantics/manage-ontologies',
+    href: '/docs/guides/twins/create-a-twin-from-an-ontology',
+    learnMore: '/docs/guides/semantics/manage-ontologies',
     icon: (
       <svg {...iconProps}>
         <circle cx="6" cy="6" r="2.5" />
@@ -123,8 +123,8 @@ const optionalSteps: Step[] = [
     letter: 'C',
     title: 'Query and validate',
     text: 'Query the twin with SPARQL and validate it with SHACL shapes.',
-    href: '/docs/v2/guides/semantics/query-with-sparql',
-    learnMore: '/docs/v2/guides/semantics/validate-with-shacl',
+    href: '/docs/guides/semantics/query-with-sparql',
+    learnMore: '/docs/guides/semantics/validate-with-shacl',
     icon: (
       <svg {...iconProps}>
         <circle cx="11" cy="11" r="7" />

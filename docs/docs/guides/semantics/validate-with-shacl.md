@@ -22,4 +22,4 @@ This page is under construction.
 
 ## Current limitations
 
-<!-- TODO: Validation page in the app is coming soon. -->
+<!-- TODO: The app has no validation page (removed from the menu in 2.0.0-alpha.1); validation is API-only. -->

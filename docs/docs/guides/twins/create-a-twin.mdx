@@ -27,6 +27,7 @@ flowchart LR
 ## Before you begin
 
 - You need a running OpenTwinsV2 deployment and access to the Grafana app. See [Install OpenTwinsV2](../../installation/install.md).
+- To create twins in the app, you need the Editor or Admin role in Grafana. See [Roles and permissions](../../overview/grafana-app-tour.md#roles-and-permissions).
 - A twin can contain Things that already exist, and Things that you create in the editor. To follow the example, create the Thing `urn:dev:plant:pump-1` first, as described in [Create a Thing](../things/domain-things/create-a-thing.mdx), or replace it with any Thing that you already have.
 - To build a twin that follows the classes of an ontology, see [Create a twin from an ontology](./create-a-twin-from-an-ontology.md) instead.
 
@@ -93,6 +94,8 @@ If the Thing has WoT links to other Things, its menu on the canvas shows **Add r
 3. To reuse an existing Thing Description instead, select **Fill from Thing Description** and paste the JSON document.
 
 For the example, create a new Thing with the ID `urn:dev:plant:tank-1`, the title `Tank 1` and a number property `level`.
+
+The editor writes a [WoT Thing Description 1.1](https://www.w3.org/TR/wot-thing-description11/) for each new Thing. It leaves out the **Properties**, **Actions** and **Events** sections that you do not fill in, and marks each property as `observable`. If you fill the Thing from a Thing Description, the editor keeps its `@context`.
 
 The editor creates only the Thing Description. To make the Thing react to events or compute derived properties, edit it after you create the twin. See [React to events](../things/domain-things/react-to-events.md) and [Automate with rules](../things/domain-things/automate-with-rules.md).
 
@@ -177,6 +180,8 @@ When it finishes, the app opens the new twin and clears the editor. To view the 
 - The **Create twin** button enabled.
 
 </ScreenshotPlaceholder>
+
+{/* REVIEW (import/export rewrite, Dec 2026): import from Turtle: check the link and wording. */}
 
 You can also create the twin with the REST API, or import it from a Turtle file. See [Import and export twins](./import-and-export-twins.md).
 

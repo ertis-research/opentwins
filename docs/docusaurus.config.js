@@ -40,16 +40,20 @@ const config = {
       ({
         docs: {
           sidebarPath: require.resolve('./sidebars.js'),
-          // v1 stays at /docs so existing links keep working until v2 is released.
-          lastVersion: 'v1',
+          // The current docs (v2, release 2.0.0-alpha.1) are the default and live
+          // at /docs. v1 is a separate product line, kept reachable at /docs/v1.
+          lastVersion: 'current',
           versions: {
             current: {
-              label: 'v2 (in development)',
-              path: 'v2',
-              banner: 'unreleased',
+              label: 'v2.0.0-alpha.1',
+              path: '',
+              banner: 'none',
             },
             v1: {
               label: 'v1',
+              path: 'v1',
+              // v1 is a different product line, not an outdated copy of v2.
+              banner: 'none',
             },
           },
         },

@@ -37,7 +37,7 @@ const nodes: NodeDef[] = [
       ['country', 'Spain'],
     ],
     text: 'Gives the twin its place in the real world. It holds descriptive properties and has no behaviour.',
-    guide: '/docs/v2/guides/twins/create-a-twin',
+    guide: '/docs/guides/twins/create-a-twin',
     x: 415, y: 50, w: 170, h: 56,
   },
   {
@@ -49,7 +49,7 @@ const nodes: NodeDef[] = [
     thingId: 'urn:demo:plant:line-1',
     properties: [['nominalRatePerHour', '240']],
     text: 'Groups the machines of the production line.',
-    guide: '/docs/v2/guides/twins/create-a-twin',
+    guide: '/docs/guides/twins/create-a-twin',
     x: 415, y: 140, w: 170, h: 56,
   },
   {
@@ -66,7 +66,7 @@ const nodes: NodeDef[] = [
       ['pressure', 'number'],
     ],
     text: 'Copies the MQTT telemetry to its state. Emits OVERHEATING when the temperature is above 90 °C, and TEMPERATURE_NORMAL otherwise.',
-    guide: '/docs/v2/guides/things/domain-things/create-a-thing',
+    guide: '/docs/guides/things/domain-things/create-a-thing',
     x: 282, y: 250, w: 170, h: 56,
   },
   {
@@ -84,7 +84,7 @@ const nodes: NodeDef[] = [
     ],
     text: 'Records the OVERHEATING and TEMPERATURE_NORMAL events of Press 1 in overheating. alarm and color are derived properties: the light is red when overheating or failurePredicted is true.',
     mlText: 'With the machine learning part, it also records the FAILURE_PREDICTION events of the pipeline in failurePredicted, so the light turns red when Press 1 overheats, when the model predicts a failure, or both.',
-    guide: '/docs/v2/guides/things/domain-things/react-to-events',
+    guide: '/docs/guides/things/domain-things/react-to-events',
     x: 545, y: 250, w: 170, h: 56,
   },
   {
@@ -96,7 +96,7 @@ const nodes: NodeDef[] = [
     thingId: 'urn:connections:mqtt:demo-workshop',
     properties: [['topics', 'demo/workshop/#']],
     text: 'Subscribes to the MQTT broker and publishes each message as an mqtt:telemetry event.',
-    guide: '/docs/v2/guides/connections/connect-mqtt',
+    guide: '/docs/guides/connections/connect-mqtt',
     x: 4, y: 250, w: 164, h: 56,
   },
   {
@@ -112,7 +112,7 @@ const nodes: NodeDef[] = [
       ['output event', 'FAILURE_PREDICTION'],
     ],
     text: 'Every minute, reads the state of Press 1, calls the model and publishes the prediction as a FAILURE_PREDICTION event. It works with the twin, but it is not part of it.',
-    guide: '/docs/v2/guides/inference-pipelines/create-an-inference-pipeline',
+    guide: '/docs/guides/inference-pipelines/create-an-inference-pipeline',
     ml: true,
     x: 392, y: 400, w: 216, h: 54,
   },
@@ -127,7 +127,7 @@ const nodes: NodeDef[] = [
       ['output', 'failure'],
     ],
     text: 'Ludwig model trained with kMLOps and served by Bentloy. Models are not Things.',
-    guide: '/docs/v2/guides/models/train-a-model',
+    guide: '/docs/guides/models/train-a-model',
     ml: true,
     x: 392, y: 494, w: 216, h: 48,
   },

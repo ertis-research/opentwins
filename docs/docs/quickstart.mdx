@@ -9,6 +9,12 @@ import TwinDiagram from '@site/src/components/TwinDiagram';
 
 # Quickstart
 
+:::warning[Pre-release]
+
+OpenTwinsV2 2.0.0-alpha.1 is a pre-release. It is not production-ready, and APIs, Thing Description extensions and Helm values can change between releases. See [Project status](./overview/project-status.md). For a stable release, use [OpenTwins v1](/docs/v1/quickstart).
+
+:::
+
 This guide shows you the quickest way to deploy OpenTwinsV2 and build a working digital twin. You will model a production line of a stamping plant in Malaga, feed it with live MQTT data, and make an andon light react when a press overheats. In the optional last part, you add a machine learning model that predicts press failures, and the andon light also warns of them.
 
 :::info
@@ -46,13 +52,13 @@ helm repo update
 kubectl create namespace opentwinsv2
 ```
 
-Then install OpenTwinsV2. If you plan to follow the [Prediction](#machine-learning) part of this guide, install it with the machine learning services. Replace the placeholders with your own passwords:
+Then install OpenTwinsV2. If you plan to follow the [Prediction](#machine-learning) part of this guide, install it with the machine learning services. Replace the placeholders with your own passwords. The current release, `2.0.0-alpha.1`, is a pre-release, so the commands need `--devel`:
 
 <Tabs groupId="installation">
 <TabItem value="core" label="Without machine learning" default>
 
 ```bash
-helm upgrade --install opentwinsv2 ertis/opentwinsv2 -n opentwinsv2 \
+helm upgrade --install opentwinsv2 ertis/opentwinsv2 --devel -n opentwinsv2 --timeout 10m \
   --set timescaledb.auth.postgresPassword=<your-password> \
   --set grafana.adminPassword=<grafana-admin-password>
 ```
@@ -70,7 +76,7 @@ kubectl create secret docker-registry model-registry -n opentwinsv2 \
   --docker-username=<registry-user> \
   --docker-password=<registry-password>
 
-helm upgrade --install opentwinsv2 ertis/opentwinsv2 -n opentwinsv2 \
+helm upgrade --install opentwinsv2 ertis/opentwinsv2 --devel -n opentwinsv2 --timeout 10m \
   --set timescaledb.auth.postgresPassword=<your-password> \
   --set grafana.adminPassword=<grafana-admin-password> \
   --set tags.machineLearning=true \
@@ -82,7 +88,7 @@ helm upgrade --install opentwinsv2 ertis/opentwinsv2 -n opentwinsv2 \
 </TabItem>
 </Tabs>
 
-Wait until all the pods are running. The first installation takes several minutes, because the nodes must download the images:
+The command returns when the post-installation Jobs finish. Then wait until all the pods are running. The first installation takes several minutes, because the nodes must download the images:
 
 ```bash
 kubectl get pods -n opentwinsv2 -w
@@ -104,7 +110,7 @@ kubectl get svc opentwinsv2-grafana -n opentwinsv2
 
 The `PORT(S)` column shows the mapping, for example `80:31234/TCP`. Open `http://<node-ip>:31234` in your browser. On minikube, run `minikube service opentwinsv2-grafana -n opentwinsv2 --url` to get the address.
 
-Log in with the user `admin` and the password that you set in `grafana.adminPassword`. Then select **OpenTwinsV2** in the Grafana navigation menu. The [Grafana app tour](./overview/grafana-app-tour.md) describes each page of the app.
+Log in with the user `admin` and the password that you set in `grafana.adminPassword`. Then select **OpenTwinsV2** in the Grafana navigation menu. The `admin` user has the Admin role, so it can do every step of this guide; other users need at least the Editor role to create and change things in the app (see [Roles and permissions](./overview/grafana-app-tour.md#roles-and-permissions)). The [Grafana app tour](./overview/grafana-app-tour.md) describes each page of the app.
 
 ## Create your first digital twin
 
@@ -543,7 +549,7 @@ To follow the evolution of the data, build a Grafana dashboard. OpenTwinsV2 stor
 2. Select the TimescaleDB data source.
 3. Write the query of the panel.
 
-<!-- TODO: Name of the provisioned TimescaleDB data source and the SQL query for the temperature of Press 1 and the colour of the andon light. Pending: the chart does not provision the data source yet, the time-series table will be renamed, and the state writer is not in the chart yet. -->
+<!-- TODO: Name of the provisioned TimescaleDB data source and the SQL query for the temperature of Press 1 and the colour of the andon light. Pending: the chart does not provision the data source yet and the time-series table will be renamed. The state writer is in chart 2.0.0-alpha.1 as a temporary patch, but it only stores fast-path (otv2:autoEmitState) data; full state history is a pending backend change (CLAUDE.md 6b). -->
 
 You can use any Grafana visualization and plugin to adapt the dashboard to your users. See [Visualize Thing data in Grafana](./guides/dashboards/visualize-thing-data.md).
 
@@ -562,7 +568,7 @@ You will:
 
 :::note
 
-This part needs the machine learning services. If you installed OpenTwinsV2 without them, run the **With machine learning** command of [Deploy](#deploy), with the same passwords as in the first installation. When the services are running, the **Resources** menu of the app shows **Models** and **Inference Pipelines**.
+This part needs the machine learning services. If you installed OpenTwinsV2 without them, run the **With machine learning** command of [Deploy](#deploy), with the same passwords as in the first installation. When the services are running, **Resources › Models** and **Resources › Inference Pipelines** open normally instead of showing **Machine Learning is not configured**.
 
 :::
 

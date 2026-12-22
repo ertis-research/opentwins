@@ -62,7 +62,7 @@ helm repo update
 
 ### Choose the passwords
 
-Some components have insecure default passwords. Choose your own before you install, and set them in the installation command:
+Some components have insecure default passwords that anyone who knows the chart can find. Grafana is exposed on a node port, so with the default password anyone who can reach the cluster nodes can log in. Choose your own passwords before you install, and set them in the installation command:
 
 | Credential | Default | Key |
 |---|---|---|
@@ -80,12 +80,14 @@ Set the passwords in the first installation. Each component stores its password 
 
 Choose the command that fits your cluster. All of them install the release `opentwinsv2` in the namespace `opentwinsv2`.
 
+The current release, `2.0.0-alpha.1`, is a pre-release. Helm skips pre-release versions unless you pass `--devel` (the latest pre-release) or `--version <version>` (a specific one), so every command on this page includes `--devel`. After the installation, Helm waits for some Jobs that prepare the databases, so the commands also set `--timeout 10m`.
+
 #### Default installation
 
 Use this command on a cluster that does not run Dapr yet:
 
 ```bash
-helm upgrade --install opentwinsv2 ertis/opentwinsv2 -n opentwinsv2 \
+helm upgrade --install opentwinsv2 ertis/opentwinsv2 --devel -n opentwinsv2 --timeout 10m \
   --set timescaledb.auth.postgresPassword=<your-password> \
   --set grafana.adminPassword=<grafana-admin-password>
 ```
@@ -95,7 +97,7 @@ helm upgrade --install opentwinsv2 ertis/opentwinsv2 -n opentwinsv2 \
 Dapr is a cluster-wide control plane, and a cluster can run only one. If your cluster already has Dapr, for example because another OpenTwinsV2 release installed it, disable the bundled Dapr and Dapr dashboard:
 
 ```bash
-helm upgrade --install opentwinsv2 ertis/opentwinsv2 -n opentwinsv2 \
+helm upgrade --install opentwinsv2 ertis/opentwinsv2 --devel -n opentwinsv2 --timeout 10m \
   --set timescaledb.auth.postgresPassword=<your-password> \
   --set grafana.adminPassword=<grafana-admin-password> \
   --set dapr.enabled=false \
@@ -124,7 +126,7 @@ kubectl create secret docker-registry model-registry -n opentwinsv2 \
 Then install the chart with the machine learning services:
 
 ```bash
-helm upgrade --install opentwinsv2 ertis/opentwinsv2 -n opentwinsv2 \
+helm upgrade --install opentwinsv2 ertis/opentwinsv2 --devel -n opentwinsv2 --timeout 10m \
   --set timescaledb.auth.postgresPassword=<your-password> \
   --set grafana.adminPassword=<grafana-admin-password> \
   --set tags.machineLearning=true \
@@ -168,7 +170,7 @@ grafana:
 Install the chart with it:
 
 ```bash
-helm upgrade --install opentwinsv2 ertis/opentwinsv2 -n opentwinsv2 -f my-values.yaml
+helm upgrade --install opentwinsv2 ertis/opentwinsv2 --devel -n opentwinsv2 --timeout 10m -f my-values.yaml
 ```
 
 :::tip
@@ -185,11 +187,17 @@ Watch the pods until they are all running:
 kubectl get pods -n opentwinsv2 -w
 ```
 
-The first installation takes several minutes, because the nodes must download the images. After the installation, Helm runs two Jobs: one creates the database tables, and the other restarts the OpenTwinsV2 services so that they load the Dapr configuration. Some pods may restart a few times while their dependencies start.
+The first installation takes several minutes, because the nodes must download the images. After the installation, Helm runs three Jobs, in this order:
+
+1. The first creates the database tables in TimescaleDB.
+2. The second restarts the OpenTwinsV2 services so that they load the Dapr configuration.
+3. The third waits until Dgraph and the Twins service are ready and creates the Dgraph schema of the twins. This Job is a temporary patch of the alpha release. See [Temporary patches](./configuration.md#temporary-patches).
+
+The `helm` command returns when the three Jobs finish. Some pods may restart a few times while their dependencies start.
 
 ## Access the platform
 
-The OpenTwinsV2 user interface is an app inside Grafana. The deployment installs Grafana and the OpenTwinsV2 app, and connects the app to the platform services, so you do not need to configure anything.
+The OpenTwinsV2 user interface is an app inside Grafana. The deployment installs Grafana and the OpenTwinsV2 app, and connects the app to the platform services, so you do not need to configure anything. See [Grafana and the OpenTwinsV2 app](./configuration.md#grafana-and-the-opentwinsv2-app) to change this.
 
 Grafana is exposed on a node port of every cluster node. Find the port:
 
@@ -213,7 +221,7 @@ The other components are reachable only from inside the cluster by default. To s
    kubectl get pods -n opentwinsv2
    ```
 
-2. Open Grafana and select **OpenTwinsV2** in the navigation menu. The **Overview** page of the app shows the summary of the platform.
+2. Open Grafana and select **OpenTwinsV2** in the navigation menu (it is a top-level entry). The **Overview** page of the app shows the summary of the platform.
 
 3. Optionally, check the OpenTwinsV2 API through the Orchestration service, the entry point of the platform:
 
@@ -235,11 +243,11 @@ The chart deploys the following components in the release namespace:
 
 | Group | Components |
 |---|---|
-| OpenTwinsV2 services | Orchestration, Things, Twins and Events services |
+| OpenTwinsV2 services | Orchestration, Things, Twins and Events services, and a Benthos pipeline that writes the Thing state changes to TimescaleDB (a [temporary patch](./configuration.md#temporary-patches)) |
 | Databases | TimescaleDB (PostgreSQL), Redis and Dgraph |
 | Messaging | Redpanda (Kafka-compatible broker) and Mosquitto (MQTT broker) |
 | Runtime | Dapr control plane |
-| User interface | Grafana with the OpenTwinsV2 app and the Unity panel plugin |
+| User interface | Grafana with the OpenTwinsV2 app (`ertis-opentwinsv2-app`, version 2.0.0-alpha.1) and the Unity panel plugin |
 | Administration tools | Kafka UI, Ratel (Dgraph UI) and Dapr dashboard |
 | Machine learning (optional) | MLflow, MinIO, kMLOps, Bentloy and the inference pipelines service. See [Machine learning](./optional-components/machine-learning.md) |
 

@@ -143,7 +143,7 @@ For the full event format, see [Event format](../reference/event-format.md).
 
 ## Storage and infrastructure dependencies
 
-OpenTwinsV2 is installed with a Helm chart that deploys the services and their dependencies. The following table lists the versions included in OpenTwinsV2 chart version 0.0.7 (app version 0.0.1). The chart version is the version of the Helm chart that deploys each component; the app version is the version of the component itself.
+OpenTwinsV2 is installed with a Helm chart that deploys the services and their dependencies. The following table lists the versions included in OpenTwinsV2 chart version 2.0.0-alpha.1. The chart version is the version of the Helm chart that deploys each component; the app version is the version of the component itself.
 
 <div className="fixed-columns-table">
 
@@ -151,13 +151,13 @@ OpenTwinsV2 is installed with a Helm chart that deploys the services and their d
 |---|---|---|---|
 | [Dapr](https://dapr.io/) | Service invocation, virtual actors, publish and subscribe, and state management | 1.18.4 | 1.18.4 |
 | [Redpanda](https://www.redpanda.com/) | Data pipelines (default Kafka-compatible broker) | 26.2.3 | 26.2.2 |
-| [Apache Kafka](https://kafka.apache.org/) | Data pipelines (alternative to Redpanda) | 0.0.7 | 4.4.0 |
+| [Apache Kafka](https://kafka.apache.org/) | Data pipelines (alternative to Redpanda) | 2.0.0-alpha.1 | 4.4.0 |
 | [Eclipse Mosquitto](https://mosquitto.org/) | MQTT broker for devices | 5.1.0 | 2.1.2 |
 | [TimescaleDB](https://www.tigerdata.com/timescaledb) | PostgreSQL database for Thing Descriptions and event subscriptions, and time series | 0.13.10 | 2.30.0 |
 | [Redis](https://redis.io/) | Actor state (Dapr state store) | 0.34.32 | 8.10.1 |
 | [Dgraph](https://dgraph.io/) | Knowledge graphs | 24.1.4 | 24.1.4 |
 | [Grafana](https://grafana.com/) | User interface and dashboards | 13.2.4 | 13.2.1 |
-| [Benthos](https://github.com/redpanda-data/benthos) | Connections, deployed on demand by the Orchestration service | — | `latest` image |
+| [Benthos](https://github.com/redpanda-data/benthos) | Connections, deployed on demand by the Orchestration service, and the writer of the fast path | — | `latest` image |
 
 </div>
 
@@ -171,11 +171,11 @@ The machine learning components are optional:
 | [MinIO](https://min.io/) | Artifact storage for MLflow | 0.14.0 | 2025.10.15 |
 | kMLOps | Model training | 0.0.4 | 0.0.1 |
 | Bentloy | Model serving | 0.0.3 | 0.0.1 |
-| Inference pipelines service | Scheduled inference | 0.0.7 | 0.0.1 |
+| Inference pipelines service | Scheduled inference | 2.0.0-alpha.1 | 2.0.0-alpha.1 |
 
 </div>
 
-Apache Kafka and the inference pipelines service are part of the OpenTwinsV2 chart itself, so their chart version is the OpenTwinsV2 chart version. Mosquitto is deployed with the bjw-s app-template chart. Benthos is not deployed by a chart: the Orchestration service creates its pods on demand.
+Apache Kafka and the inference pipelines service are part of the OpenTwinsV2 chart itself, so their chart version is the OpenTwinsV2 chart version. Mosquitto is deployed with the bjw-s app-template chart. The Orchestration service creates the Benthos pods of the connections on demand. The chart deploys one more Benthos pod, which writes the fast-path data to the time-series database; it is a temporary patch of the alpha release (see [Temporary patches](../installation/configuration.md#temporary-patches)).
 
 You can use your own Kafka cluster, PostgreSQL, Redis or Dgraph instead of the ones in the chart. See [Configuration](../installation/configuration.md).
 

@@ -1,0 +1,64 @@
+{
+  "@context": "https://www.w3.org/2022/wot/td/v1.1",
+  "@type": "Connection",
+  "id": "urn:connections:mqtt:demo-workshop",
+  "title": "Demo workshop sensors",
+  "properties": {
+    "urls": {
+      "observable": false,
+      "type": "array",
+      "readOnly": true,
+      "const": [
+        "tcp://opentwinsv2-mosquitto.opentwinsv2:1883"
+      ],
+      "forms": []
+    },
+    "topics": {
+      "observable": false,
+      "type": "array",
+      "readOnly": true,
+      "const": [
+        "demo/workshop/#"
+      ],
+      "forms": []
+    },
+    "client_id": {
+      "observable": false,
+      "type": "string",
+      "readOnly": true,
+      "const": "otv2",
+      "forms": []
+    }
+  },
+  "events": {
+    "mqtt:telemetry": {
+      "title": "MQTT telemetry",
+      "description": "Each MQTT message received on demo/workshop/# is published as a CloudEvent of this type; the JSON payload is the event data.",
+      "data": {
+        "type": "object",
+        "properties": {
+          "rpm": {
+            "type": "number",
+            "title": "Rotation speed",
+            "unit": "rpm"
+          },
+          "temperature": {
+            "type": "number",
+            "title": "Temperature",
+            "unit": "°C"
+          },
+          "vibration": {
+            "type": "number",
+            "title": "Vibration"
+          },
+          "pressure": {
+            "type": "number",
+            "title": "Pressure",
+            "unit": "kPa"
+          }
+        }
+      },
+      "forms": []
+    }
+  }
+}

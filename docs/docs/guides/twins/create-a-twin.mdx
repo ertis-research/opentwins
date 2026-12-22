@@ -1,0 +1,267 @@
+---
+sidebar_position: 1
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import ScreenshotPlaceholder from '@site/src/components/ScreenshotPlaceholder';
+
+# Create a twin with the twin editor
+
+This guide shows how to build a twin from scratch in the twin editor by adding Things, context nodes and relationships.
+
+A [twin](../../overview/concepts.md) is a graph that describes the structure of a system: what it is made of and how its parts are related. The twin does not store live data. Live values come from the [Things](../things/domain-things/create-a-thing.mdx) it contains.
+
+In this guide, you build the twin of the cooling loop of a plant. The loop contains a pump, which is already registered, and a tank, which you create in the editor. When you finish, the twin has the following structure:
+
+```mermaid
+flowchart LR
+  loop["Cooling loop<br/>(context node)"]
+  pump["Pump 1<br/>(existing Thing)"]
+  tank["Tank 1<br/>(new Thing)"]
+  loop -- "otv2:hasPart" --> pump
+  loop -- "otv2:hasPart" --> tank
+  pump -- "feeds (WoT link)" --> tank
+```
+
+## Before you begin
+
+- You need a running OpenTwinsV2 deployment and access to the Grafana app. See [Install OpenTwinsV2](../../installation/install.md).
+- To create twins in the app, you need the Editor or Admin role in Grafana. See [Roles and permissions](../../overview/grafana-app-tour.md#roles-and-permissions).
+- A twin can contain Things that already exist, and Things that you create in the editor. To follow the example, create the Thing `urn:dev:plant:pump-1` first, as described in [Create a Thing](../things/domain-things/create-a-thing.mdx), or replace it with any Thing that you already have.
+- To build a twin that follows the classes of an ontology, see [Create a twin from an ontology](./create-a-twin-from-an-ontology.md) instead.
+
+## Open the twin editor
+
+1. Go to [**Twins**](../../overview/grafana-app-tour.md#twins) and select **Add twin**. The twin editor opens on an empty canvas.
+2. In the **Twin ID** box of the toolbar, enter the ID of the twin. The `urn:` prefix is already filled in, so you only type the rest. For this example, enter `dev:plant:cooling-twin`.
+3. Keep the mode **From scratch**.
+
+The ID of a twin is a URN and must be unique. Choose a readable ID, such as `urn:<organization>:<site>:<name>`. You cannot change it after you create the twin.
+
+:::tip
+
+Choose the mode before you add nodes. If you switch between **From scratch** and **From ontology** later, the editor clears the canvas.
+
+:::
+
+The editor has three areas:
+
+- The **toolbar** at the top, with the twin ID, the mode, and the **Help**, **Clear all**, **View JSON-LD** and **Create twin** buttons.
+- The **canvas** in the centre, where you place nodes and draw relationships. Right-click the canvas, a node or a relationship to open its menu.
+- The **side panel** on the right. With no node selected, it shows the **Add to twin** palette. When you select a node, it shows the details of that node.
+
+Select **Help** at any time to open the twin editor guide inside the app.
+
+<ScreenshotPlaceholder name="twin-editor-empty" alt="Empty twin editor in From scratch mode">
+
+- The twin editor right after **Twins › Add twin**, with no nodes on the canvas.
+- Toolbar: **Twin ID** filled in with `urn:dev:plant:cooling-twin`, the mode selector on **From scratch**, and the **Help**, **Clear all**, **View JSON-LD** and **Create twin** buttons.
+- Canvas: the hint text for an empty canvas.
+- Side panel: the **Add to twin** palette with **New Thing** and **Context node**, and the **Existing Things** list with a few Things, including Pump 1.
+
+</ScreenshotPlaceholder>
+
+## Add Things and context nodes
+
+A twin from scratch can contain three kinds of nodes. The canvas shows each kind with its own colour and label.
+
+| Node | What it is | Where it is stored |
+|---|---|---|
+| **Thing** | A Thing that is already registered in the platform, such as a sensor or a machine. | Things service. It is shared: the same Thing can be part of many twins. |
+| **New Thing** | A Thing that does not exist yet. You define it in the editor. | Things service. It is registered when you create the twin, and other twins can use it from then on. |
+| **Context** | A concept that only exists in this twin, such as a room, a zone or a production line. It can have fixed values, but it receives no live data. | Only in this twin. |
+
+Every node needs an ID that is unique in the twin. If you leave a new Thing or a context node without an ID, the editor removes it when you select something else.
+
+### Add an existing Thing
+
+1. In the side panel, find the Thing in the **Existing Things** list. Type in the search box to filter the list by ID or title.
+2. To check the Thing before you add it, select **View details** (the **i** button).
+3. Select **Add to twin** (the **+** button). The Thing appears on the canvas, and a check mark replaces the button in the list.
+
+For the example, add `urn:dev:plant:pump-1`.
+
+If the Thing has WoT links to other Things, its menu on the canvas shows **Add related Things**. Select it to add those Things in one step.
+
+### Add a new Thing
+
+1. In the **Add to twin** palette, select **New Thing**. You can also right-click the canvas and select **Add new Thing here**.
+2. In the side panel, fill in the details of the Thing:
+   - **Thing ID**: the URN of the Thing. It must not be registered yet.
+   - **Title** and **Description**: optional, but recommended.
+   - **Properties**, **Actions** and **Events**: select **Add property**, and so on, to define the interface of the Thing. For each property, set its **Name** and **Type**, and whether it is **Read-only**.
+3. To reuse an existing Thing Description instead, select **Fill from Thing Description** and paste the JSON document.
+
+For the example, create a new Thing with the ID `urn:dev:plant:tank-1`, the title `Tank 1` and a number property `level`.
+
+The editor writes a [WoT Thing Description 1.1](https://www.w3.org/TR/wot-thing-description11/) for each new Thing. It leaves out the **Properties**, **Actions** and **Events** sections that you do not fill in, and marks each property as `observable`. If you fill the Thing from a Thing Description, the editor keeps its `@context`.
+
+The editor creates only the Thing Description. To make the Thing react to events or compute derived properties, edit it after you create the twin. See [React to events](../things/domain-things/react-to-events.md) and [Automate with rules](../things/domain-things/automate-with-rules.md).
+
+### Add a context node
+
+1. In the **Add to twin** palette, select **Context node**. You can also right-click the canvas and select **Add context node here**.
+2. In the side panel, fill in the details of the node:
+   - **Node ID**: the ID of the node. The `urn:` prefix is not filled in for context nodes, but use a URN for consistency.
+   - **Name**: optional. It is saved as the `title` of the node.
+   - **Custom type**: optional. A free-text type, such as `Room` or `CoolingLoop`.
+   - **Properties**: select **Add property** and set a **Name**, a **Value** and a **Value type** (text, number or boolean) for each fixed value.
+
+For the example, add a context node with the ID `urn:dev:plant:cooling-loop`, the name `Cooling loop` and a number property `designFlowRate` = `12`.
+
+### Set the type of a node
+
+A node can have another node of the twin as its type. For example, if the twin has a context node `Pump`, you can mark Pump 1 as a `Pump`. The canvas shows the type as «Pump» in the header of the node.
+
+To set a type, select the node and use the **Types** section of the side panel, or right-click the node and select **Types**.
+
+<ScreenshotPlaceholder name="twin-editor-nodes" alt="Twin editor with an existing Thing, a new Thing and a context node">
+
+- The canvas with the three nodes of the example: Pump 1 (Thing), Tank 1 (New Thing) and Cooling loop (Context), each with its own colour and label.
+- Tank 1 is selected. The side panel shows its details: **Thing ID** `urn:dev:plant:tank-1`, **Title** `Tank 1`, and the **Properties** section with the `level` property (number).
+- No relationships yet.
+
+</ScreenshotPlaceholder>
+
+## Connect the nodes
+
+Relationships connect two nodes and have a name that says how they are related, such as `feeds`, `monitors` or `locatedIn`. To create a relationship, do one of the following:
+
+- Drag the link grip of a node onto another node.
+- Right-click a node and select **Add relationship...**.
+
+The **New relationship** dialog opens. Fill in the fields:
+
+| Field | Description |
+|---|---|
+| **Target node** | The node the relationship points to. |
+| **Relationship type** | **Associative** (a relationship with the name you choose), **Aggregation** (`otv2:hasPart`) or **Composition** (`otv2:hasChild`). |
+| **Relationship name** | The name of an associative relationship, such as `feeds`. Aggregation and composition have a fixed name. |
+| **Bidirectional** | Only for associative relationships. Both nodes reference each other. |
+| **Save as WoT link** | Only between two Things. Stores the relationship in the Thing Description of the source Thing, so it appears in every twin that contains both Things. |
+
+Select **Create relationship**. For the example, create these relationships:
+
+1. From **Cooling loop** to **Pump 1**: **Aggregation**.
+2. From **Cooling loop** to **Tank 1**: **Aggregation**.
+3. From **Pump 1** to **Tank 1**: **Associative**, named `feeds`, with **Save as WoT link** turned on.
+
+A plain relationship exists only in this twin, and it is static: it does not change after you create the twin. Use it for context, or to try out a scenario. A WoT link mirrors a relationship of the real world, so it is stored in the Thing itself and it is dynamic: when the links of the Thing change, every twin that contains it shows the change. Learn when to use each kind in [Model relationships](./model-relationships.md).
+
+To change a relationship, right-click it. The menu lets you **Edit relationship**, **Reverse direction**, **Disable relationship** or **Delete relationship**. A disabled relationship stays on the canvas, but it is not saved with the twin.
+
+<ScreenshotPlaceholder name="twin-editor-relationship" alt="New relationship dialog for an associative relationship saved as a WoT link">
+
+- The **New relationship** dialog, opened from Pump 1.
+- **Target node**: Tank 1. **Relationship type**: **Associative**. **Relationship name**: `feeds`. **Save as WoT link**: on.
+- In the background, the canvas with the two aggregation relationships from Cooling loop already drawn.
+
+</ScreenshotPlaceholder>
+
+## Create the twin
+
+Before you create the twin, check the graph. Select **View JSON-LD** to open a panel with the exact document that the editor sends. Select **Copy** to copy it.
+
+When the graph is ready, select **Create twin**. The button is disabled until the twin has an ID and at least one node. If the twin adds WoT links to Things that already exist, the editor first asks you to confirm in the **Update shared Things** dialog, because those Things are shared with other twins. Select **Update Things and create twin** to continue.
+
+The editor then runs these steps in order:
+
+1. It registers the new Things in the Things service.
+2. It creates the twin with all its nodes and relationships. If this step fails, it deletes the new Things from step 1, so nothing is left half done.
+3. It adds the WoT links to the Things that already existed.
+
+When it finishes, the app opens the new twin and clears the editor. To view the twin and the state of its Things, see [Explore a twin](./explore-a-twin.md).
+
+<ScreenshotPlaceholder name="twin-editor-jsonld" alt="Twin editor with the complete example graph and the JSON-LD panel open">
+
+- The canvas with the complete example: Cooling loop, Pump 1 and Tank 1, the two aggregation relationships, and the `feeds` WoT link drawn as a dashed link (not saved yet).
+- The JSON-LD panel open, showing the `@graph` of the twin.
+- The **Create twin** button enabled.
+
+</ScreenshotPlaceholder>
+
+{/* REVIEW (import/export rewrite, Dec 2026): import from Turtle: check the link and wording. */}
+
+You can also create the twin with the REST API, or import it from a Turtle file. See [Import and export twins](./import-and-export-twins.md).
+
+<Tabs groupId="interface">
+<TabItem value="ui" label="Grafana app" default>
+
+1. Select **View JSON-LD** and check the graph.
+2. Select **Create twin**.
+3. If the **Update shared Things** dialog opens, check the list of links and select **Update Things and create twin**.
+
+The app shows the message `Twin "urn:dev:plant:cooling-twin" created.` and opens the twin.
+
+</TabItem>
+<TabItem value="api" label="REST API">
+
+The REST API does not create new Things or WoT links for you. Do the same steps as the editor, in order:
+
+1. Create each new Thing with `POST /things/things`. See [Create a Thing](../things/domain-things/create-a-thing.mdx). To store a WoT link, include it in the `links` of the source Thing.
+2. Create the twin. The body is the JSON-LD graph, and the twin ID goes in the path, URL-encoded:
+
+   ```bash
+   curl -X POST "http://localhost:8080/twins/twins/urn%3Adev%3Aplant%3Acooling-twin" \
+     -H "Content-Type: application/json" \
+     -d @cooling-twin.jsonld
+   ```
+
+These examples call the Orchestration service through a port forward. See [Using the REST API](../../quickstart.mdx#definition) in the Quickstart.
+
+The Twins service treats each `@id` of the graph as follows: if a Thing with that ID exists, the node is that Thing; otherwise, the node is a context node. So create the new Things before the twin, or they become context nodes.
+
+The service returns these errors:
+
+| Status | Cause |
+|---|---|
+| `409` | A twin with this ID already exists. |
+| `400` | The body has no `@graph` array, two nodes share an `@id`, or a node has no `@id`. |
+
+To validate the graph against a shape graph when you create it, add `?shapeId=<shape graph ID>` to the URL. If the graph does not conform, the twin is not created. See [Validate with SHACL](../semantics/validate-with-shacl.md).
+
+</TabItem>
+<TabItem value="json" label="Raw JSON">
+
+Things appear only by their `@id`: their Thing Descriptions live in the Things service. Context nodes carry their `title`, their type and their properties as literal values. Each relationship is a key of its source node, with the target in `{ "@id": ... }`.
+
+```json title="cooling-twin.jsonld"
+{
+  "@graph": [
+    {
+      "@id": "urn:dev:plant:pump-1",
+      "feeds": [{ "@id": "urn:dev:plant:tank-1" }]
+    },
+    { "@id": "urn:dev:plant:tank-1" },
+    {
+      "@id": "urn:dev:plant:cooling-loop",
+      "title": "Cooling loop",
+      "designFlowRate": 12,
+      "otv2:hasPart": [
+        { "@id": "urn:dev:plant:pump-1" },
+        { "@id": "urn:dev:plant:tank-1" }
+      ]
+    }
+  ]
+}
+```
+
+{/* TODO: Review when the backend changes on links arrive (Dec 2026): WoT links will be marked in the twin JSON-LD, so this example and the text about links will change. See the same TODO in model-relationships.md. */}
+
+The `feeds` WoT link is also stored in the Thing Description of Pump 1:
+
+```json
+"links": [
+  { "rel": "feeds", "href": "urn:dev:plant:tank-1" }
+]
+```
+
+</TabItem>
+</Tabs>
+
+## Next steps
+
+- [Model relationships](./model-relationships.md): choose between associative, aggregation and composition relationships.
+- [Explore a twin](./explore-a-twin.md): view the graph of the twin and the state of its Things.
+- [React to events](../things/domain-things/react-to-events.md): make the Things of the twin receive live data.

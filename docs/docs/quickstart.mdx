@@ -2,520 +2,728 @@
 sidebar_position: 1
 ---
 
-import useBaseUrl from '@docusaurus/useBaseUrl';
-import ThemedImage from '@theme/ThemedImage';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import QuickstartSteps from '@site/src/components/QuickstartSteps';
+import TwinDiagram from '@site/src/components/TwinDiagram';
 
 # Quickstart
 
-Welcome to OpenTwins, a flexible platform adapted to your needs! Although OpenTwins offers extensive customization options, we understand the importance of simplicity for beginners. Therefore, let's embark on a short journey together, showing you the quickest route to deploy the platform and develop a functional digital twin.
+:::warning[Pre-release]
+
+OpenTwinsV2 2.0.0-alpha.1 is a pre-release. It is not production-ready, and APIs, Thing Description extensions and Helm values can change between releases. See [Project status](./overview/project-status.md). For a stable release, use [OpenTwins v1](/docs/v1/quickstart).
+
+:::
+
+This guide shows you the quickest way to deploy OpenTwinsV2 and build a working digital twin. You will model a production line of a stamping plant in Malaga, feed it with live MQTT data, and make an andon light react when a press overheats. In the optional last part, you add a machine learning model that predicts press failures, and the andon light also warns of them.
+
+:::info
+
+OpenTwinsV2 is based on the composite digital twin approach described in [our paper](https://doi.org/10.1109/TSE.2026.3727063). See [How to cite](./overview/introduction.md#how-to-cite).
+
+:::
 
 ## Installation
 
 ### Prerequisites
-Please be sure you have the following utilities installed on your host machine:
 
-- [Docker](https://www.docker.com/)
-- [Kubernetes](https://kubernetes.io/releases/download/)
-- [Helm](https://helm.sh/docs/intro/install/) v3
+Make sure you have the following tools on your computer:
 
-If you don't have a Kubernetes cluster, you can set one up on local using [minikube](https://minikube.sigs.k8s.io/docs/). For a smooth deployment experience, we suggest you use the following minimum configuration values.
+- [kubectl](https://kubernetes.io/docs/tasks/tools/), connected to a Kubernetes cluster.
+- [Helm](https://helm.sh/docs/intro/install/) 3.
+
+If you do not have a cluster, you can create a local one with [minikube](https://minikube.sigs.k8s.io/docs/):
 
 ```bash
-minikube start --cpus 4 --disk-size 40gb --memory 8192
+minikube start --cpus 4 --memory 8192 --disk-size 60g
 ```
-```bash
-kubectl config use-context minikube
-```
+
+<!-- TODO: Confirm the recommended node size (also pending in installation/install.md). -->
+
+See [Install](./installation/install.md#requirements) for the full requirements.
 
 ### Deploy
-The quickest way to deploy OpenTwins is [using Helm](https://helm.sh/docs/intro/using_helm/).
 
-The following command adds the ERTIS repository where the OpenTwins helm chart is located.
+Add the ERTIS Helm repository and create the namespace `opentwinsv2`:
 
 ```bash
 helm repo add ertis https://ertis-research.github.io/helm-charts/
+helm repo update
+kubectl create namespace opentwinsv2
 ```
 
-To deploy the platform with recommended functionality, use the command below:
+Then install OpenTwinsV2. If you plan to follow the [Prediction](#machine-learning) part of this guide, install it with the machine learning services. Replace the placeholders with your own passwords. The current release, `2.0.0-alpha.1`, is a pre-release, so the commands need `--devel`:
+
+<Tabs groupId="installation">
+<TabItem value="core" label="Without machine learning" default>
 
 ```bash
-helm upgrade --install opentwins ertis/OpenTwins --wait --dependency-update
+helm upgrade --install opentwinsv2 ertis/opentwinsv2 --devel -n opentwinsv2 --timeout 10m \
+  --set timescaledb.auth.postgresPassword=<your-password> \
+  --set grafana.adminPassword=<grafana-admin-password>
 ```
 
-To modify the components to be deployed and connected during the installation, you can check the [installation via Helm](./installation/using-helm.mdx).
+</TabItem>
+<TabItem value="ml" label="With machine learning">
 
-### Configuration
-If you've correctly installed OpenTwins Helm using the default settings, all connections should be established. 
-The final step involves **configuring the platform interface plugin** by adding the addresses of the Eclipse Ditto nginx service and the Ditto Extended API component into the plugin's configuration section.
-Check the [installation documentation](./installation/using-helm.mdx#configuration) for more details.
+The machine learning services need more cluster resources and a container registry where Bentloy, the model serving service, pushes the image of each model. See [Machine learning](./installation/optional-components/machine-learning.md) to choose a registry.
 
+Create a Secret with the registry credentials, and install the chart with the machine learning services:
+
+```bash
+kubectl create secret docker-registry model-registry -n opentwinsv2 \
+  --docker-server=<registry-host> \
+  --docker-username=<registry-user> \
+  --docker-password=<registry-password>
+
+helm upgrade --install opentwinsv2 ertis/opentwinsv2 --devel -n opentwinsv2 --timeout 10m \
+  --set timescaledb.auth.postgresPassword=<your-password> \
+  --set grafana.adminPassword=<grafana-admin-password> \
+  --set tags.machineLearning=true \
+  --set minio.auth.rootPassword=<minio-password> \
+  --set bentloy.registry.server=<registry-host> \
+  --set bentloy.registry.existingSecret=model-registry
+```
+
+</TabItem>
+</Tabs>
+
+The command returns when the post-installation Jobs finish. Then wait until all the pods are running. The first installation takes several minutes, because the nodes must download the images:
+
+```bash
+kubectl get pods -n opentwinsv2 -w
+```
+
+:::tip
+
+If your cluster already runs Dapr, or if you want to change the components that are deployed, see [Install](./installation/install.md#install-the-chart) and [Configuration](./installation/configuration.md).
+
+:::
+
+### Open the OpenTwinsV2 app
+
+The OpenTwinsV2 user interface is an app inside Grafana. The deployment installs and configures it for you. Grafana is exposed on a node port:
+
+```bash
+kubectl get svc opentwinsv2-grafana -n opentwinsv2
+```
+
+The `PORT(S)` column shows the mapping, for example `80:31234/TCP`. Open `http://<node-ip>:31234` in your browser. On minikube, run `minikube service opentwinsv2-grafana -n opentwinsv2 --url` to get the address.
+
+Log in with the user `admin` and the password that you set in `grafana.adminPassword`. Then select **OpenTwinsV2** in the Grafana navigation menu. The `admin` user has the Admin role, so it can do every step of this guide; other users need at least the Editor role to create and change things in the app (see [Roles and permissions](./overview/grafana-app-tour.md#roles-and-permissions)). The [Grafana app tour](./overview/grafana-app-tour.md) describes each page of the app.
 
 ## Create your first digital twin
 
-<center>
-<img
-  src={require('./img/create-digital-twins.png').default}
-  alt="Create digital twins"
-  style={{ width: 700, margin: 40 }}
-/>
-</center>
+<QuickstartSteps />
 
-**A digital twin must be at least a synchronized replica of a real system or object**. To create it, the first step involves understanding the purpose of the digital twin, designing its structure and defining its most relevant characteristics. Next, it is necessary to define this information in OpenTwins and then connect the data sources that will feed the model. Finally, it is necessary to represent the data in a way that is understandable to any user.
+A digital twin is, at least, a synchronized replica of a real system. To create one, you first decide what the twin must represent and design its structure. Then you define that structure in OpenTwinsV2, connect the data sources that feed it, and present the data in a way that is useful for its users.
 
-Optionally, other useful functionalities can be added to the digital twin. In OpenTwins, we offer the integration of AI/ML models, the addition of 3D models and the execution of FMI or containerized simulations. However, this tutorial will not cover these extra functionalities, so we recommend consulting their respective guides for more information.
+You can add other capabilities afterwards. This guide covers one of them, machine learning predictions, in the [optional part](#machine-learning). The cards above link to the guides of the others.
 
-Following these steps, we will use OpenTwins to develop the **digital twin of a car**. In this case, for simplicity, we will focus only on the speed and direction of the car's four wheels. In addition, we will record the GPS location of the vehicle for tracking.
+### Design {#design}
 
+ACME Metal Parts has a stamping plant in Malaga. Its line 1 has a hydraulic press, **Press 1**, with sensors that publish its rotation speed, temperature, vibration and pressure over MQTT. The line also has an **andon light**, a stack light that warns the operators. The operators want the andon light to turn red when Press 1 overheats.
 
-### Design
+In OpenTwinsV2, a twin has two layers (see [Concepts](./overview/concepts.md#two-layers-things-and-twins)):
 
-Taking advantage of the platform's functionalities, we will create a [composite digital twin](./overview/concepts.md#digital-twins-composition). 
-For this purpose, we will define [types](./overview/concepts.md#digital-twin-type) "car" and "wheel", which will abstract information about the car and the wheel, respectively. 
-These types will be linked by a composition relation, which means that a car comprises four wheels. Once all this is set up, instantiating the car as a digital twin will automatically generate twins for all four wheels.
-In this way, we can independently access the data for each wheel and easily add digital twins for other cars or other contexts.
+- **[Things](./overview/concepts.md#things)** hold the live data and the behaviour. Each Thing is a [W3C WoT Thing Description](./reference/thing-description-extension.md) with properties, events and rules. Press 1 and the andon light are [domain Things](./overview/concepts.md#domain-things). The MQTT [connection](./guides/connections/how-connections-work.md) that receives the sensor data is a [resource Thing](./guides/things/resource-things.md): a Thing that OpenTwinsV2 runs as a workload.
+- **The [twin](./overview/concepts.md#twins)** is a knowledge graph that places the Things in their context. Here, the twin contains two context nodes, the Malaga plant and Line 1, which are not Things. They have no sensors, live state or behaviour, so they do not need a Thing Description: they only describe the plant, with fixed properties such as its city or the nominal rate of the line, and give the Things their context. The plant is composed of the line, and the line is composed of Press 1 and the andon light.
 
-<center>
-<img
-  src={require('./img/model-car-example.jpg').default}
-  alt="Create digital twins"
-  style={{ width: 700 }}
-/>
-</center>
+Things communicate through **events**. The connection publishes each MQTT message as an `mqtt:telemetry` event. Press 1 copies the values to its state and emits `OVERHEATING` when the temperature is above 90°C, or `TEMPERATURE_NORMAL` otherwise. The andon light listens to these events and changes its colour.
 
-:::info
-The creation of **types is not essential** to create a digital twin, but **it is recommended** to facilitate future work. You can create digital twins directly without defining a type, just select the *from scratch* option in the twin creation form.
-:::
+Select the nodes of the diagram to see their details.
 
-### Definition
-
-#### Create Car type
-
-First, we will create the car type. To do so, we navigate to the _Types_ section in the interface and click on the blue _Create new type_ button. In this form, we must fill in the [digital twin information](./overview/concepts.md#digital-twin-content) that will be common for all instances. This includes the name, description and image of the twin, along with the values it will store, in this case **gps**. 
-We will define this type within a namespace and assign it a name.
-The combination of the namespace and the name will be referred to as the [thingId](https://eclipse.dev/ditto/3.3/basic-thing.html#thing-id).
-
-<details>
-  <summary>Screenshots of the filled form</summary>
-  <div>
-    <center>
-        <img
-        src={require('./img/create-type-car-1.png').default}
-        alt="Create type - Identification and type information"
-        />
-        <img
-        src={require('./img/create-type-car-2.png').default}
-        alt="Create type - attributes and features"
-        />
-    </center>
-  </div>
-</details>
-
-The JSON generated in [Ditto Thing](https://eclipse.dev/ditto/3.3/basic-thing.html#model-specification) model is shown to the right of the form, which in this case corresponds to the following JSON:
-
-```json
-{
-    "thingId": "example:car",
-    "policyId": "default:basic_policy",
-    "attributes": {
-        "name": "Car",
-        "description": "Digital twin example for quickstart",
-        "image": "https://images.pexels.com/photos/119435/pexels-photo-119435.jpeg"
-    },
-    "features": {
-        "gps": {
-            "properties": {
-                "value": null
-            }
-        }
-    }
-}
-```
-
-Click on the blue _Create type_ button to create the type. A message should appear indicating that the type has been successfully created. You can close this message and return to the main screen.
+<TwinDiagram />
 
 :::info
 
-If you have installed OpenTwins with Helm, you should have a basic policy. Currently, we do not take into account the restriction of access to digital twins by [policy](https://eclipse.dev/ditto/3.3/basic-policy.html), so we always use the same one. Still, using this functionality is possible with OpenTwins, although you must interact directly with Eclipse Ditto. 
-
-For more details see the [Eclipse Ditto documentation](https://eclipse.dev/ditto/3.3/http-api-doc.html#/Policies).
+Relationships in a twin do not move data by themselves: only events do. The composition between Line 1 and Press 1 describes the structure of the plant, while the `OVERHEATING` event is what makes the andon light react. See [Model relationships](./guides/twins/model-relationships.md) for the three relationship types: associative, aggregation and composition.
 
 :::
 
-#### Create Wheel type
+The MQTT connection is outside the twin, and so is the inference pipeline of the [optional part](#machine-learning). Both are resource Things: services that OpenTwinsV2 runs for the twin, not parts of the plant. If you want the twin to show where its data comes from, you can add them with an [associative relationship](./guides/twins/model-relationships.md#relationship-types). Inside the twin or not, they update the Things in the same way, because the Things subscribe to their events: Press 1 to the `mqtt:telemetry` events of the connection, and the andon light to the `FAILURE_PREDICTION` events of the pipeline.
 
-Next we will create the type for the wheels. 
-In the list of types, we will access the type of the car we have just created to see its information. 
-Here we select the *children* tab and click on the *Create new type* button.
-This form is almost identical to the previous one, with the difference that we can directly specify the number of instances of this new type to be created when a car type is instantiated.
-In our example we will have to indicate a 4 in this section and fill in the rest of the form as before. 
-This type, in addition to its identification and basic information, will have as features the **velocity** and **direction** of the wheel.
+### Definition {#definition}
 
-<details>
-  <summary>Screenshots of the filled form</summary>
-  <div>
-    <center>
-        <img
-        src={require('./img/create-type-wheel-1.png').default}
-        alt="Create type - Identification and type information"
-        />
-        <img
-        src={require('./img/create-type-wheel-2.png').default}
-        alt="Create type - attributes and features"
-        />
-    </center>
-  </div>
-</details>
+In this step you create the two domain Things and the twin. You can use the Grafana app or the REST API. The **Raw JSON** tab of each step shows the document that is created. You can also download them all: [press-1.json](pathname:///files/quickstart/press-1.json), [andon-1.json](pathname:///files/quickstart/andon-1.json) and [line-1-twin.jsonld](pathname:///files/quickstart/line-1-twin.jsonld).
 
-In this case the JSON of the generated Ditto Thing is the following:
+:::tip[Using the REST API]
 
-```json
-{
-    "thingId": "example:wheel",
-    "policyId": "default:basic_policy",
-    "attributes": {
-        "name": "Wheel",
-        "description": "Digital twin example for quickstart",
-        "image": "https://images.pexels.com/photos/111766/pexels-photo-111766.jpeg"
-    },
-    "features": {
-        "velocity": {
-            "properties": {
-                "value": null
-            }
-        },
-        "direction": {
-            "properties": {
-                "value": null
-            }
-        }
-    }
-}
+The REST API tabs call the Orchestration service, the entry point of the OpenTwinsV2 API. It is reachable only from inside the cluster, so open a port forward in another terminal and keep it running:
+
+```bash
+kubectl port-forward -n opentwinsv2 svc/opentwinsv2-orchestration 8080:80
 ```
 
+The API has no authentication yet. See [Project status](./overview/project-status.md).
 
-After clicking the *Create type* button, a confirmation message will appear.
-If we now navigate to the children tab of the car type, it will show that the wheel type is one of its children and will be instantiated four times.
-
-<center>
-<img
-    src={require('./img/children-car.png').default}
-    alt="Children of car type"
-    style={{ width: 600 }}
-/>
-</center>
-
-#### Create the digital twins
-
-
-All that remains is to instantiate the car type so that all the twins are created. 
-To do this, navigate to the *Twins* section and click on *Create a new twin*. 
-In the form, specify the identification of the twin and select the car type. 
-All data will be filled in automatically, though you can modify it if desired by activating the customization switch.
-
-<details>
-  <summary>Screenshots of the filled form</summary>
-  <div>
-    <center>
-    <img
-        src={require('./img/create-twin-car.png').default}
-        alt="Create twin form"
-    />
-    </center>
-  </div>
-</details>
-
-After clicking on *Create twin*, the 5 digital twins will be generated automatically. A successfull message will appear when the process is finished.
-If we check the list of twins, we will see our twin example:car. 
-By clicking on it and accessing the children tab, we will find four twins corresponding to its wheels, each with the features specified in their respective type.
-
-<center>
-<img
-    src={require('./img/children-car-twin.png').default}
-    alt="Children of car type"
-/>
-</center>
-
-**The composite digital twin has already been defined.**
-
-### Connection
-
-Once we have the digital twin defined, we need to feed it with data. 
-Eclipse Ditto requires data updates to be sent in [Ditto Protocol](https://eclipse.dev/ditto/3.3/protocol-specification.html#dittoProtocolEnvelope), which is a JSON format that indicates which parts of the digital twin we want to update and how to do it.
-
-:::info
-It is also possible to connect Eclipse Ditto with messaging brokers that use other message formats. 
-We can add a [JavaScript mapping](https://eclipse.dev/ditto/3.3/connectivity-mapping.html#javascript-examples) to the Eclipse Ditto connection, which will automatically transform the messages to the Ditto Protocol format.
 :::
 
-For Eclipse Ditto to collect the data, it is necessary to establish a [connection](https://eclipse.dev/ditto/connectivity-overview.html) through MQTT, AMQP or Kafka, providing all the required information (address, port, credentials, etc.). 
-In this example, we will take advantage of the source connection that is automatically created with the installation of Helm (`mosquitto-source-connection`). 
-This connection pulls messages via MQTT from the Mosquitto deployed with the platform, using any subtopic within the telemetry topic (i.e. `telemetry/#`). 
-By default, it does not include any JavaScript mapping, so we will send messages directly in Ditto Protocol. 
-If you need to use another connection, see the [Eclipse Ditto documentation](https://eclipse.dev/ditto/3.3/http-api-doc.html#/Connections).  
+#### Create Press 1
 
-We will need to get the address of Mosquitto, which will depend on your installation.
+Press 1 has four number properties. It [subscribes](./guides/things/domain-things/react-to-events.md) to the `mqtt:telemetry` event of the connection `urn:connections:mqtt:demo-workshop`, which you create in the [Connection](#connection) step. Its three [rules](./guides/things/domain-things/automate-with-rules.md) are written in [JSON Logic](https://jsonlogic.com/):
 
-- **If you are using a cluster in your network**, the address will be your cluster address and the port can be obtained by running `kubectl get services` and looking up the [*NodePort*](https://kubernetes.io/docs/concepts/services-networking/service/#type-nodeport) of the Mosquitto service (default should be 30511).
-- **If you are using Minikube**, you must expose the Mosquitto service in order to access it from your *localhost*. 
-  To do this, find the name of the service with `kubectl get services` and then run `minikube service <service-name> --url`. 
-  This will return a URL with the address and port to connect to.
+- `copyTelemetryToState` copies the values of each message (`payload`) to the properties.
+- `detectOverheating` emits the event `OVERHEATING` when the temperature of the message is above 90°C.
+- `detectNormalTemperature` emits the event `TEMPERATURE_NORMAL` otherwise.
 
-Since we don't have real data, we are going to create a Python script that generates random data from the car and its wheels every 5 seconds and sends it in Ditto Protocol to Mosquitto. 
-To run the script we will need to install the [Paho library for MQTT](https://pypi.org/project/paho-mqtt/) (typing_extensions is one of its dependencies).
+<Tabs groupId="interface">
+<TabItem value="ui" label="Grafana app" default>
 
-```shell
-pip install paho-mqtt
-pip install typing_extensions
+1. Go to **Things** and select **Add thing**.
+2. Switch the editor from **Form** to **JSON**.
+3. Replace the content with the Thing Description from the **Raw JSON** tab, or with the content of [press-1.json](pathname:///files/quickstart/press-1.json).
+4. Optionally, switch back to **Form** to review it: the properties are in **Properties**, and the subscription and the rules are in **Behaviour**.
+5. Select **Create thing**.
+
+</TabItem>
+<TabItem value="api" label="REST API">
+
+From the folder where you downloaded [press-1.json](pathname:///files/quickstart/press-1.json):
+
+```bash
+curl -X POST http://localhost:8080/things/things \
+  -H "Content-Type: application/json" \
+  -d @press-1.json
 ```
 
-In the following script you must **change the MQTT broker address and port** to your own.
+</TabItem>
+<TabItem value="json" label="Raw JSON">
 
-```python
-import paho.mqtt.client as mqtt
-import random
-import time
-import json
-
-# Digital twin info
-namespace = "example"
-car_name = "mycar"
-wheels_name = "mycar:wheel_"
-
-# MQTT info
-broker = "localhost"  # MQTT broker address
-port = 1883  # MQTT port
-topic = "telemetry/"  # Topic where data will be published
-
-# MQTT connection
-def on_connect(client, userdata, flags, rc):
-    if rc == 0:
-        print("Successful connection")
-    else:
-        print(f"Connection failed with code {rc}")
-
-client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
-client.on_connect = on_connect
-client.username_pw_set(username, password)
-client.connect(broker, port, 60)
-
-# Data generator
-def generate_wheel_data():
-    velocity = random.uniform(0, 100) # Generate random velocity (between 0 and 100 km/h)
-    direction = random.uniform(-45, 45) # Generate random direction (between -45 and 45 degrees)
-    return velocity, direction
-
-def generate_gps_data():
-    latitude = random.uniform(-90.0, 90.0)
-    longitude = random.uniform(-180.0, 180.0)
-    return latitude, longitude
-
-# Ditto Protocol
-def get_ditto_protocol_value_car(time, latitude, longitude):
-    return {
-        "gps" : {
-            "properties": {
-                "latitude": latitude,
-                "longitude": longitude,
-                "time": time
-            }
-        }
-    }
-
-def get_ditto_protocol_value_wheel(time, velocity, direction):
-    return {
-        "velocity" : {
-            "properties": {
-                "value": velocity,
-                "time": time
-            }
-        },
-        "direction": {
-            "properties" : {
-                "value": direction,
-                "time" : time
-            }
-        }
-    }
-
-def get_ditto_protocol_msg(name, value):
-    return {
-        "topic": "{}/{}/things/twin/commands/merge".format(namespace, name),
-        "headers": {
-            "content-type": "application/merge-patch+json"
-        },
-        "path": "/features",
-        "value": value
-    }
-
-# Send data
-try:
-    while True:
-        t = round(time.time() * 1000) # Unix ms
-        
-        # Car twin
-        latitude, longitude = generate_gps_data()
-        msg = get_ditto_protocol_msg(car_name, get_ditto_protocol_value_car(t, latitude, longitude))
-        client.publish(topic + namespace + "/" + car_name, json.dumps(msg))
-        print(car_name + " data published")
-        
-        # Wheels twins
-        for i in range(1, 5):
-            name = wheels_name+str(i)
-            velocity, direction = generate_wheel_data()
-            msg = get_ditto_protocol_msg(name, get_ditto_protocol_value_wheel(t, velocity, direction))
-            client.publish(topic + namespace + "/" + name, json.dumps(msg))
-            print(name + " data published")
-        
-        time.sleep(5)
-        
-except KeyboardInterrupt:
-    client.disconnect()
-```
-
-When you **run the script**, the data should start to be stored in the digital twins. 
-You can see if messages are being received by checking the information of the twins, where the values of their features will now have data.
-
-<center> 
-<img
-    src={require('./img/wheel-data.png').default}
-    alt="Children of car type"
-    style={{ width: 700 }}
-/>
-</center>
-
-<details>
-  <summary>Are the twins not being updated?</summary>
-  <div>
-
-You can check if messages arrive to Mosquitto by using [MQTT explorer](https://mqtt-explorer.com/).
-If they are sending correctly, you should see something like the following image:
-    
-![MQTT explorer](./img/mqtt-explorer.png)
-
-And the messages being sent should be like these:
-
-```json
+```json title="press-1.json"
 {
-  "topic": "example/mycar:wheel_2/things/twin/commands/merge",
-  "headers": {
-    "content-type": "application/merge-patch+json"
+  "@context": "https://www.w3.org/2022/wot/td/v1.1",
+  "id": "urn:demo:workshop:press-1",
+  "title": "Press 1",
+  "description": "Hydraulic press on line 1 of the Malaga plant",
+  "properties": {
+    "rpm": { "observable": true, "type": "number", "default": 1500, "forms": [] },
+    "pressure": { "observable": true, "type": "number", "unit": "kPa", "default": 101.3, "forms": [] },
+    "vibration": { "observable": true, "type": "number", "default": 0.3, "forms": [] },
+    "temperature": { "observable": true, "type": "number", "unit": "°C", "default": 70, "forms": [] }
   },
-  "path": "/features",
-  "value": {
-    "velocity": {
-      "properties": {
-        "value": 44.07908610511725,
-        "time": 1715943644787
+  "events": {
+    "OVERHEATING": { "description": "The temperature is above 90°C.", "forms": [] },
+    "TEMPERATURE_NORMAL": { "description": "The temperature is 90°C or less.", "forms": [] }
+  },
+  "otv2:subscribedEvents": [
+    {
+      "otv2:event": "mqtt:telemetry",
+      "otv2:type": "application/json",
+      "otv2:source": ["urn:connections:mqtt:demo-workshop"],
+      "otv2:autoEmitState": false
+    }
+  ],
+  "otv2:rules": {
+    "copyTelemetryToState": {
+      "otv2:if": { "==": [{ "var": "eventName" }, "mqtt:telemetry"] },
+      "otv2:then": {
+        "otv2:updateState": {
+          "rpm": { "value": { "var": "payload.rpm" } },
+          "pressure": { "value": { "var": "payload.pressure" } },
+          "vibration": { "value": { "var": "payload.vibration" } },
+          "temperature": { "value": { "var": "payload.temperature" } }
+        }
       }
     },
-    "direction": {
-      "properties": {
-        "value": 37.92163063527694,
-        "time": 1715943644787
-      }
+    "detectOverheating": {
+      "otv2:if": {
+        "and": [
+          { "==": [{ "var": "eventName" }, "mqtt:telemetry"] },
+          { ">": [{ "var": "payload.temperature" }, 90] }
+        ]
+      },
+      "otv2:then": { "otv2:emitEvent": [{ "event": "OVERHEATING" }] }
+    },
+    "detectNormalTemperature": {
+      "otv2:if": {
+        "and": [
+          { "==": [{ "var": "eventName" }, "mqtt:telemetry"] },
+          { "<=": [{ "var": "payload.temperature" }, 90] }
+        ]
+      },
+      "otv2:then": { "otv2:emitEvent": [{ "event": "TEMPERATURE_NORMAL" }] }
     }
   }
 }
 ```
 
-If the **messages are not being received**, debug the code to see what might be happening. Most likely you are not connecting correctly to Mosquitto (wrong address or port).
+The `otv2:` fields are the OpenTwinsV2 extension of the Thing Description. See [Thing Description extension](./reference/thing-description-extension.md).
 
-If the **messages are being received**, then the problem is in the source connection to Eclipse Ditto. Check the connection logs with `http://<ditto-ip>:<ditto-port>/api/2/connections/mosquitto-source-connection/logs`. 
-The Eclipse Ditto ip and port are obtained the same as mosquitto's, but since Ditto has more than one service, you have to query/expose the **nginx** one.
+</TabItem>
+</Tabs>
 
-```mdx-code-block
-  </div>
+#### Create the andon light
+
+The andon light must turn red when at least one problem is detected. It keeps each problem in its own property, and computes the light from them:
+
+- `overheating` records the temperature events of Press 1. The light subscribes to `OVERHEATING` and `TEMPERATURE_NORMAL`, but only when Press 1 emits them: `otv2:source` filters the events by the ID of the Thing that sends them. Its two rules set `overheating` to `true` or `false`.
+- `failurePredicted` records the predictions of the failure model. It stays `false` until you complete the [optional part](#machine-learning).
+- `alarm` and `color` are [derived properties](./guides/things/domain-things/derived-properties.md): no rule sets them. After every state update, OpenTwinsV2 computes `alarm` as `overheating` or `failurePredicted`, and `color` as `red` when one of them is `true`, or `green` otherwise.
+
+With this design, adding a new source of alarms only needs a new property, subscription and rule. The expressions of `alarm` and `color` already consider `failurePredicted`, so you do not have to change them in the optional part.
+
+<Tabs groupId="interface">
+<TabItem value="ui" label="Grafana app" default>
+
+1. Go to **Things** and select **Add thing**.
+2. Switch the editor to **JSON**, and paste the Thing Description from the **Raw JSON** tab or the content of [andon-1.json](pathname:///files/quickstart/andon-1.json).
+3. Select **Create thing**.
+
+In the **Form** editor, a derived property has **Derived from other properties** turned on, and its JsonLogic **Expression** below.
+
+</TabItem>
+<TabItem value="api" label="REST API">
+
+```bash
+curl -X POST http://localhost:8080/things/things \
+  -H "Content-Type: application/json" \
+  -d @andon-1.json
+```
+
+</TabItem>
+<TabItem value="json" label="Raw JSON">
+
+```json title="andon-1.json"
+{
+  "@context": "https://www.w3.org/2022/wot/td/v1.1",
+  "id": "urn:demo:workshop:andon-1",
+  "title": "Line 1 andon light",
+  "description": "Stack light on line 1. It turns red when Press 1 overheats or when the failure model predicts that Press 1 is going to fail.",
+  "properties": {
+    "overheating": { "observable": true, "type": "boolean", "default": false, "title": "Overheating", "forms": [] },
+    "failurePredicted": { "observable": true, "type": "boolean", "default": false, "title": "Failure predicted", "forms": [] },
+    "alarm": {
+      "observable": true, "readOnly": true, "type": "boolean", "default": false, "title": "Alarm", "forms": [],
+      "otv2:jsonLogic": { "or": [{ "var": "overheating" }, { "var": "failurePredicted" }] }
+    },
+    "color": {
+      "observable": true, "readOnly": true, "type": "string", "default": "green", "title": "Light colour", "forms": [],
+      "otv2:jsonLogic": {
+        "if": [{ "or": [{ "var": "overheating" }, { "var": "failurePredicted" }] }, "red", "green"]
+      }
+    }
+  },
+  "otv2:subscribedEvents": [
+    {
+      "otv2:event": "OVERHEATING",
+      "otv2:type": "application/json",
+      "otv2:source": ["urn:demo:workshop:press-1"],
+      "otv2:autoEmitState": false
+    },
+    {
+      "otv2:event": "TEMPERATURE_NORMAL",
+      "otv2:type": "application/json",
+      "otv2:source": ["urn:demo:workshop:press-1"],
+      "otv2:autoEmitState": false
+    }
+  ],
+  "otv2:rules": {
+    "recordOverheating": {
+      "otv2:if": { "==": [{ "var": "eventName" }, "OVERHEATING"] },
+      "otv2:then": { "otv2:updateState": { "overheating": { "value": true } } }
+    },
+    "recordNormalTemperature": {
+      "otv2:if": { "==": [{ "var": "eventName" }, "TEMPERATURE_NORMAL"] },
+      "otv2:then": { "otv2:updateState": { "overheating": { "value": false } } }
+    }
+  }
+}
+```
+
+The downloadable file also has a `description` for each property.
+
+</TabItem>
+</Tabs>
+
+:::note
+
+The expression of `color` repeats the condition of `alarm` instead of reading `alarm`. OpenTwinsV2 computes all derived properties from the same state, so `color` would see the value of `alarm` from before the update.
+
+:::
+
+#### Create the twin
+
+The twin `urn:demo:line-1:twin` places both Things in the plant. See [Create a twin](./guides/twins/create-a-twin.mdx) for all the options of the twin editor.
+
+<Tabs groupId="interface">
+<TabItem value="ui" label="Grafana app" default>
+
+1. Go to **Twins** and select **Add twin**.
+2. In **Twin ID**, enter `urn:demo:line-1:twin`, and keep the mode **From scratch**.
+3. Add the context nodes. In the **Add to twin** palette, select **Context node** twice. Select each new node and fill in its details:
+
+   | Node ID | Name | Properties (**Add property**) |
+   |---|---|---|
+   | `urn:demo:plant:site-malaga` | Malaga plant | `city` = `Malaga`, `country` = `Spain` |
+   | `urn:demo:plant:line-1` | Line 1 | `nominalRatePerHour` = `240` (**Value type**: number) |
+
+4. Add the Things. In the palette, search for Press 1 and the andon light, and select **Add to twin** (the **+** button) for each one.
+5. Add the relationships. Open the menu of the **Malaga plant** node, select **Add relationship...**, choose **Line 1** as **Target node** and **Composition** as **Relationship type**, and select **Create relationship**. Repeat it from **Line 1** to **Press 1** and from **Line 1** to the andon light.
+6. Select **Create twin**.
+
+To check the result before you create it, select **View JSON-LD**.
+
+</TabItem>
+<TabItem value="api" label="REST API">
+
+The body is the JSON-LD graph of the twin. The twin ID goes in the path, URL-encoded:
+
+```bash
+curl -X POST "http://localhost:8080/twins/twins/urn%3Ademo%3Aline-1%3Atwin" \
+  -H "Content-Type: application/json" \
+  -d @line-1-twin.jsonld
+```
+
+</TabItem>
+<TabItem value="json" label="Raw JSON">
+
+The Things appear only by their ID. The context nodes carry their properties as literal values, and `otv2:hasChild` is the composition relationship.
+
+```json title="line-1-twin.jsonld"
+{
+  "@graph": [
+    { "@id": "urn:demo:workshop:press-1" },
+    { "@id": "urn:demo:workshop:andon-1" },
+    {
+      "@id": "urn:demo:plant:site-malaga",
+      "title": "Malaga plant",
+      "city": "Malaga",
+      "country": "Spain",
+      "otv2:hasChild": [{ "@id": "urn:demo:plant:line-1" }]
+    },
+    {
+      "@id": "urn:demo:plant:line-1",
+      "title": "Line 1",
+      "nominalRatePerHour": 240,
+      "otv2:hasChild": [
+        { "@id": "urn:demo:workshop:press-1" },
+        { "@id": "urn:demo:workshop:andon-1" }
+      ]
+    }
+  ]
+}
+```
+
+</TabItem>
+</Tabs>
+
+Go to **Twins** and open `urn:demo:line-1:twin` to see its graph. **The twin is defined.** It does not receive data yet: Press 1 waits for events from a connection that does not exist.
+
+### Connection {#connection}
+
+#### Create the MQTT connection
+
+<!-- TODO: Connections publish every message with the fixed event type `mqtt:telemetry` (Dec 2026). When a connection can emit other event names (for example, one per topic), review every `mqtt:telemetry` in this page, in static/files/quickstart/press-1.json and demo-workshop-connection.json, and in src/components/TwinDiagram/index.tsx. -->
+
+The deployment includes an MQTT broker, [Eclipse Mosquitto](https://mosquitto.org/). A [connection](./guides/connections/how-connections-work.md) subscribes to MQTT topics and publishes each message to OpenTwinsV2 as an event. OpenTwinsV2 runs each connection as a pod.
+
+Create a connection that subscribes to all the topics of the workshop, `demo/workshop/#`. See [Connect an MQTT broker](./guides/connections/connect-mqtt.md) for the other options, such as authentication.
+
+<Tabs groupId="interface">
+<TabItem value="ui" label="Grafana app" default>
+
+1. Go to **Resources › Connections** and select **Add connection**.
+2. In **Input**, select **MQTT broker**.
+3. In **General**, set **Identifier** to `demo-workshop` and **Title** to `Demo workshop sensors`. The connection gets the ID `urn:connections:mqtt:demo-workshop`, the one that Press 1 listens to.
+4. In **Source**, keep the protocol `tcp`, and set **Broker URLs** to `opentwinsv2-mosquitto.opentwinsv2:1883` and **Topics** to `demo/workshop/#`.
+5. Select **Create connection**.
+
+</TabItem>
+<TabItem value="api" label="REST API">
+
+Download [demo-workshop-connection.json](pathname:///files/quickstart/demo-workshop-connection.json) and send it to the Orchestration service:
+
+```bash
+curl -X POST http://localhost:8080/connections \
+  -H "Content-Type: application/json" \
+  -d @demo-workshop-connection.json
+```
+
+</TabItem>
+<TabItem value="json" label="Raw JSON">
+
+A connection is a resource Thing. Its properties configure the input, and its event describes the messages it publishes:
+
+```json title="demo-workshop-connection.json"
+{
+  "@context": "https://www.w3.org/2022/wot/td/v1.1",
+  "@type": "Connection",
+  "id": "urn:connections:mqtt:demo-workshop",
+  "title": "Demo workshop sensors",
+  "properties": {
+    "urls": { "type": "array", "readOnly": true, "const": ["tcp://opentwinsv2-mosquitto.opentwinsv2:1883"], "forms": [] },
+    "topics": { "type": "array", "readOnly": true, "const": ["demo/workshop/#"], "forms": [] },
+    "client_id": { "type": "string", "readOnly": true, "const": "otv2", "forms": [] }
+  },
+  "events": {
+    "mqtt:telemetry": {
+      "title": "MQTT telemetry",
+      "description": "Each MQTT message received on demo/workshop/# is published as a CloudEvent of this type.",
+      "forms": []
+    }
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+Wait until the connection pod is running:
+
+```bash
+kubectl get pods -n opentwinsv2 | grep demo-workshop
+```
+
+:::warning
+
+A connection publishes every message as the same event type, `mqtt:telemetry`, and does not keep the MQTT topic. If several devices publish under `demo/workshop/#`, every Thing subscribed to the connection receives all their messages. Until this is solved, use one connection per device type, or include an identifier in the messages and check it in the rules. See [Project status](./overview/project-status.md).
+
+:::
+
+#### Send telemetry
+
+To test the twin, publish messages for Press 1 by hand, from inside the Mosquitto pod. Start with normal readings: the temperature, 70°C, is below the threshold.
+
+```json
+{
+  "rpm": 1500,
+  "temperature": 70,
+  "vibration": 0.3,
+  "pressure": 101.3
+}
+```
+
+```bash
+kubectl exec -n opentwinsv2 deploy/opentwinsv2-mosquitto -- \
+  mosquitto_pub -h localhost -t demo/workshop/press-1 \
+  -m '{"rpm":1500,"temperature":70,"vibration":0.3,"pressure":101.3}'
+```
+
+#### Check the twin
+
+1. Go to **Things** and open **Press 1**. The **Properties** tab shows the last value received for each property, and its time.
+2. Open the **Line 1 andon light**. In **Properties**, `overheating` is `false` and `color` is `green`.
+3. Publish the same readings with a temperature of 95°C, above the threshold:
+
+   ```bash
+   kubectl exec -n opentwinsv2 deploy/opentwinsv2-mosquitto -- \
+     mosquitto_pub -h localhost -t demo/workshop/press-1 \
+     -m '{"rpm":1500,"temperature":95,"vibration":0.3,"pressure":101.3}'
+   ```
+
+4. Open the **Emitted events** tab of Press 1: it shows the `OVERHEATING` event. The andon light now has `overheating` set to `true`, and `color` is `red`.
+5. Publish the first message again. Press 1 emits `TEMPERATURE_NORMAL`, and the andon light turns `green`.
+
+<details>
+  <summary>Are the Things not updating?</summary>
+
+Check each link of the chain in order:
+
+1. **Messages reach the broker.** Subscribe to the topic from the Mosquitto pod and check that the messages arrive:
+
+   ```bash
+   kubectl exec -n opentwinsv2 deploy/opentwinsv2-mosquitto -- \
+     mosquitto_sub -h localhost -t 'demo/workshop/#' -v
+   ```
+
+2. **The connection receives them.** Check that the connection pod is `Running` and read its logs, as described in [Monitor a connection](./guides/connections/monitor-a-connection.md).
+3. **Press 1 listens to the connection.** In the **Subscribed events** tab of Press 1, the source must be exactly `urn:connections:mqtt:demo-workshop`.
+4. **The message has the expected fields.** The rules read `payload.temperature` and the other fields, so the JSON keys of the message must match.
+
+See [Troubleshooting](./troubleshooting.md) for other problems.
+
 </details>
+
+Your twin is now synchronized with Press 1.
+
+### Visualization {#visualization}
+
+Finally, present the data so that the users of the twin can understand it.
+
+The OpenTwinsV2 app already shows the current state of each Thing. In addition, the **Overview** page shows the twins and their Things as a graph, which you can explore from the Malaga plant down to each Thing. See [Explore a twin](./guides/twins/explore-a-twin.md).
+
+To follow the evolution of the data, build a Grafana dashboard. OpenTwinsV2 stores every state change of each Thing as a time series in TimescaleDB, so you can query it from any Grafana panel. For example, create a time series panel with the temperature of Press 1, and a stat panel with the colour of the andon light:
+
+1. In Grafana, go to **Dashboards**, select **New › New dashboard**, and then **Add visualization**.
+2. Select the TimescaleDB data source.
+3. Write the query of the panel.
+
+<!-- TODO: Name of the provisioned TimescaleDB data source and the SQL query for the temperature of Press 1 and the colour of the andon light. Pending: the chart does not provision the data source yet and the time-series table will be renamed. The state writer is in chart 2.0.0-alpha.1 as a temporary patch, but it only stores fast-path (otv2:autoEmitState) data; full state history is a pending backend change (CLAUDE.md 6b). -->
+
+You can use any Grafana visualization and plugin to adapt the dashboard to your users. See [Visualize Thing data in Grafana](./guides/dashboards/visualize-thing-data.md).
+
+**You have a working digital twin.** It reflects the state of Press 1, reacts to its data, and places it in the context of the plant.
+
+### Prediction (optional) {#machine-learning}
+
+The temperature threshold warns the operators only when Press 1 is already overheating. In this part, you train a model that predicts a failure from all the readings of the press, and the andon light also turns red when the model predicts a failure.
+
+You will:
+
+1. Train a [model](./overview/concepts.md#models) with a dataset of 1,000 press readings, labelled with whether the press failed.
+2. Deploy the model, so that OpenTwinsV2 can call it.
+3. Create an [inference pipeline](./guides/inference-pipelines/create-an-inference-pipeline.md) that, every minute, reads the state of Press 1, calls the model, and publishes the prediction as a `FAILURE_PREDICTION` event.
+4. Make the andon light record that event in `failurePredicted`.
+
+:::note
+
+This part needs the machine learning services. If you installed OpenTwinsV2 without them, run the **With machine learning** command of [Deploy](#deploy), with the same passwords as in the first installation. When the services are running, **Resources › Models** and **Resources › Inference Pipelines** open normally instead of showing **Machine Learning is not configured**.
+
+:::
+
+#### Train the model
+
+Download the dataset [press-failure-data.csv](pathname:///files/quickstart/press-failure-data.csv). Each row has the four readings of a press, the type of machine (`machine_type`) and whether it failed (`failure`).
+
+1. Go to **Resources › Models** and select **Add model**.
+2. In **General**, set **Model name** to `press-failure`.
+3. In **Training**, select **Quick**.
+4. In **Data**, drop the CSV file or select it.
+5. In **Columns**, set `failure` to **Predict**, with the kind of data **Yes / no**. Set the other five columns to **Input**: `rpm`, `temperature`, `vibration` and `pressure` are **Number**, and `machine_type` is **Category**.
+6. Select **Train model**.
+
+The **Training job** tab shows the status of the training and its **Logs**. When the status is **Completed**, **Training curves** shows how the model learned. Training takes a few minutes. See [Train a model](./guides/models/train-a-model.md) and [Monitor training](./guides/models/monitor-training.md).
+
+<details>
+  <summary>Ludwig configuration of the model</summary>
+
+The app builds a [Ludwig](https://ludwig.ai/) configuration from the columns. You can also write it directly in JSON mode. The equivalent configuration is [press-failure-config.json](pathname:///files/quickstart/press-failure-config.json):
+
+```json title="press-failure-config.json"
+{
+  "input_features": [
+    { "name": "rpm", "type": "number" },
+    { "name": "temperature", "type": "number" },
+    { "name": "vibration", "type": "number" },
+    { "name": "pressure", "type": "number" },
+    { "name": "machine_type", "type": "category" }
+  ],
+  "output_features": [
+    { "name": "failure", "type": "binary" }
+  ],
+  "trainer": { "epochs": 10, "early_stop": 10 }
+}
 ```
 
-### Visualization
+</details>
 
-Finally, we need to present the data in a user-friendly and meaningful way for the users of the digital twin. 
-To achieve this, we will create a new [dashboard](https://grafana.com/docs/grafana/latest/dashboards/) in Grafana and add [panels](https://grafana.com/docs/grafana/latest/panels-visualizations/) to display the relevant digital twin information.
+#### Deploy the model
 
-The digital twin data is stored in an [InfluxDB2](https://docs.influxdata.com/influxdb/v2/) database, so we will have to query the information using [Flux](https://docs.influxdata.com/flux/v0/) language. 
-If OpenTwins has been installed via Helm with default values, the [connection](https://grafana.com/docs/grafana/latest/datasources/) between InfluxDB and Grafana should already be established, so it will only be necessary to select it as data source when creating a panel.
+1. Open the `press-failure` model and go to the **Deployments** tab.
+2. Set **Deployment name** to `press-failure`, and select the **Deploy version 1** button.
 
-<center> 
-<img
-    src={require('./img/grafana-datasource.png').default}
-    alt="Children of car type"
-    style={{ width: 400 }}
-/>
-</center>
+Bentloy builds an image of the model and deploys it. This takes several minutes. When the deployment is ready, use **Try it** to send sample inputs and check the prediction. See [Deploy and test a model](./guides/models/deploy-and-test-a-model.md).
 
-In this example, we will demonstrate a basic visualization. However, **you can use any of Grafana's functionalities and plugins to customize it according to your specific objectives**.
-We will create four panels: one displaying the most recent GPS data of the car, another showing the evolution of the GPS data, a third panel indicating the current direction of all the wheels, and a fourth comparing the velocity of each wheel.
-The result would look something like this:
+#### Create the inference pipeline
 
-<center> 
-<img
-    src={require('./img/grafana-dashboard.png').default}
-    alt="Grafana dashboard"
-/>
-</center>
+1. Go to **Resources › Inference Pipelines** and select **Add pipeline**.
+2. In **General**:
+   - **Name**: `Press failure`. The pipeline gets the ID `urn:inference-pipelines:press-failure`.
+   - **Schedule**: **Every minute**.
+   - **Deployed model**: the `press-failure` deployment.
+3. In **Inputs**, select **Add input Thing**, and choose **Press 1**. Add its four properties with **Add property**, each one with the model input of the same name: `rpm`, `temperature`, `vibration` and `pressure`.
+4. In **Fixed values**, select **Add fixed value**, with the name `machine_type`, the type **Text** and the value `A`. The model needs this input, but Press 1 does not have it.
+5. In **Outputs**, select **Add output event**. Set the Kafka topic to `opentwinsv2.events` and the event type to `FAILURE_PREDICTION`.
+6. Select **Create pipeline**.
 
-For each of the four panels, we have selected the most convenient chart type, kept the default settings and added the related query in the Query section.
+The topic `opentwinsv2.events` is the one that OpenTwinsV2 routes to the Things. Each prediction is an event with the type `FAILURE_PREDICTION`, and its data contains the `outputs` of the model, such as `failure`, and the `inputs` that the pipeline sent. See [Use predictions in Things](./guides/inference-pipelines/use-predictions-in-things.md).
 
-The panel displaying the **current GPS** data extracts the longitude and latitude information from the digital twin *example:mycar*. 
-It renames the fields for proper display, retains the relevant fields, sorts the results by time, and keeps only the most recent entry.
+#### Make the andon light react to the predictions
 
-```
-import "strings"
-from(bucket: "default")
-  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
-  |> filter(fn: (r) => r["_measurement"] == "mqtt_consumer")
-  |> filter(fn: (r) => r["thingId"] == "example:mycar")
-  |> filter(fn: (r) => r["_field"] == "value_gps_properties_latitude" or r["_field"] == "value_gps_properties_longitude")
-  |> map(fn: (r) => ({ r with _field: strings.replace(v: r["_field"], t: "value_gps_properties_", u: "", i: 2) }))
-  |> keep (columns: ["_value", "_field", "_time"])
-  |> sort(columns: ["_time"], desc: false)  
-  |> last()  
-```
+The andon light already computes `alarm` and `color` from `overheating` and `failurePredicted`. It only needs to receive the predictions: add a subscription to `FAILURE_PREDICTION`, and a rule that copies `payload.outputs.failure` to `failurePredicted`. The temperature subscriptions and rules stay as they are, so the light turns red when Press 1 overheats, when the model predicts a failure, or both. The complete Thing Description is [andon-1-ml.json](pathname:///files/quickstart/andon-1-ml.json).
 
-The panel for show the **GPS evolution** also extracts the latitude and longitude data from the digital twin *example:mycar*, but keeps all the entries instead of just the last one.
+<Tabs groupId="interface">
+<TabItem value="ui" label="Grafana app" default>
 
-```
-import "strings"
-from(bucket: "default")
-  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
-  |> filter(fn: (r) => r["_measurement"] == "mqtt_consumer")
-  |> filter(fn: (r) => r["thingId"] == "example:mycar")
-  |> filter(fn: (r) => r["_field"] == "value_gps_properties_latitude" or r["_field"] == "value_gps_properties_longitude")
-  |> map(fn: (r) => ({ r with _field: strings.replace(v: r["_field"], t: "value_gps_properties_", u: "", i: 2) }))
-  |> keep (columns: ["_value", "_field", "_time"])
+Go to **Things** and open the **Line 1 andon light**.
+
+1. In **Subscribed events**, select **Subscribe to an event**, set **Event** to `FAILURE_PREDICTION`, leave **Sources** empty, and select **Save**.
+2. In **Rules & Logic**, select **Add rule**, set **Name** to `recordFailurePrediction`, choose **Advanced (JSON)** as **Editor**, and paste the rule from the **Raw JSON** tab. Select **Save**.
+
+</TabItem>
+<TabItem value="api" label="REST API">
+
+Replace the Thing Description with the complete version:
+
+```bash
+curl -X PUT "http://localhost:8080/things/things/urn%3Ademo%3Aworkshop%3Aandon-1" \
+  -H "Content-Type: application/json" \
+  -d @andon-1-ml.json
 ```
 
-The panel displaying the **current direction of wheels** extracts the direction data of the four twins corresponding to the wheels, identified by starting with *example:mycar:wheel_*. 
-It modifies the identifiers of the twins for a more readable display and retains the most recent value based on time.
+</TabItem>
+<TabItem value="json" label="Raw JSON">
 
-```
-import "strings"
-from(bucket: "default")
-  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
-  |> filter(fn: (r) => r["_measurement"] == "mqtt_consumer")
-  |> filter(fn: (r) => strings.hasPrefix(v: r["thingId"], prefix: "example:mycar:wheel_"))
-  |> filter(fn: (r) => r["_field"] == "value_direction_properties_value")
-  |> map(fn: (r) => ({ r with thingId: strings.replace(v: r["thingId"], t: "example:mycar:", u: "", i: 2) }))
-  |> keep (columns: ["thingId", "_value", "_time"])
-  |> sort(columns: ["_time"], desc: false)  
-  |> last()
+The new subscription, added to `otv2:subscribedEvents`:
+
+```json
+{
+  "otv2:event": "FAILURE_PREDICTION",
+  "otv2:type": "application/json",
+  "otv2:autoEmitState": false
+}
 ```
 
-Finally, the panel that makes a **wheels velocity comparison** is similar to the previous one, although extracting the velocity data from the 4 twins instead of the direction and keeping all the entries.
+The new rule `recordFailurePrediction`, added to `otv2:rules`:
 
-```
-import "strings"
-from(bucket: "default")
-  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
-  |> filter(fn: (r) => r["_measurement"] == "mqtt_consumer")
-  |> filter(fn: (r) => strings.hasPrefix(v: r["thingId"], prefix: "example:mycar:wheel_"))
-  |> filter(fn: (r) => r["_field"] == "value_velocity_properties_value")
-  |> map(fn: (r) => ({ r with thingId: strings.replace(v: r["thingId"], t: "example:mycar:", u: "", i: 2) }))
-  |> keep (columns: ["thingId", "_value", "_time"])
+```json
+{
+  "otv2:if": { "==": [{ "var": "eventName" }, "FAILURE_PREDICTION"] },
+  "otv2:then": {
+    "otv2:updateState": {
+      "failurePredicted": { "value": { "var": "payload.outputs.failure" } }
+    }
+  }
+}
 ```
 
-This satisfies the basic requirements to consider a system as a digital twin. 
-However, to take full advantage of its capabilities, we recommend including other functionalities or additional data sources. 
-This will allow you to obtain a more complete and accurate view of the real system. 
-You can check our [guides](./guides/index.md) for more information
+</TabItem>
+</Tabs>
+
+This subscription has no `otv2:source`, so the andon light accepts `FAILURE_PREDICTION` events from any source.
+
+<!-- TODO: predictions will use the ID of the pipeline Thing as their CloudEvent source. When that change is released, add "otv2:source": ["urn:inference-pipelines:press-failure"] to this subscription (here, in andon-1-ml.json and in the Sources step of the Grafana app tab), and explain that it accepts only the predictions of this pipeline. -->
+
+#### Check the prediction
+
+Send Press 1 a set of readings that the temperature threshold does not catch, but the model does: the temperature, 80°C, is below 90°C, while the speed, vibration and pressure are high.
+
+1. Publish the message:
+
+   ```bash
+   kubectl exec -n opentwinsv2 deploy/opentwinsv2-mosquitto -- \
+     mosquitto_pub -h localhost -t demo/workshop/press-1 \
+     -m '{"rpm":2400,"temperature":80,"vibration":1.8,"pressure":120}'
+   ```
+
+2. Go to **Resources › Inference Pipelines** and open **Press failure**. Select **Run now** to run it without waiting for the schedule.
+3. Open the **Line 1 andon light**. `overheating` is `false`, because the temperature is normal, but `failurePredicted` is `true`, so `color` is `red`: the model warns of a failure that the threshold misses.
+4. Publish the normal readings of [Send telemetry](#send-telemetry) again:
+
+   ```bash
+   kubectl exec -n opentwinsv2 deploy/opentwinsv2-mosquitto -- \
+     mosquitto_pub -h localhost -t demo/workshop/press-1 \
+     -m '{"rpm":1500,"temperature":70,"vibration":0.3,"pressure":101.3}'
+   ```
+
+5. Select **Run now** again. The model predicts no failure, so `failurePredicted` is `false` and the andon light turns `green`.
+
+From now on, the pipeline runs every minute with the latest values of Press 1.
+
+See [Manage inference pipelines](./guides/inference-pipelines/manage-inference-pipelines.md) to pause, resume and monitor the runs.
+
+:::warning
+
+A pipeline can publish the same prediction more than once when it retries a run, so rules that react to predictions must tolerate duplicates. See [Project status](./overview/project-status.md).
+
+:::
+
+## Next steps {#next-steps}
+
+- Learn the [concepts](./overview/concepts.md) behind Things, twins and events.
+- Read the guides to go further with each part of this quickstart:
+  - [Describe a Thing](./guides/things/domain-things/describe-a-thing.md), [automate it with rules](./guides/things/domain-things/automate-with-rules.md) and [compute derived properties](./guides/things/domain-things/derived-properties.md).
+  - [Create a twin from an ontology](./guides/twins/create-a-twin-from-an-ontology.md), [query it with SPARQL](./guides/semantics/query-with-sparql.md) and [validate it with SHACL](./guides/semantics/validate-with-shacl.md).
+  - [Connect a Kafka cluster](./guides/connections/connect-kafka.md) or [send data over HTTP](./guides/connections/send-data-over-http.md).
+- See the [predictive maintenance example](./examples/predictive-maintenance.md).

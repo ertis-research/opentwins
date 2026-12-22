@@ -1,0 +1,28 @@
+{
+  "@graph": [
+    {
+      "@id": "urn:demo:workshop:press-1"
+    },
+    {
+      "@id": "urn:demo:workshop:andon-1"
+    },
+    {
+      "@id": "urn:demo:plant:site-malaga",
+      "title": "Malaga plant",
+      "city": "Malaga",
+      "country": "Spain",
+      "otv2:hasChild": [
+        { "@id": "urn:demo:plant:line-1" }
+      ]
+    },
+    {
+      "@id": "urn:demo:plant:line-1",
+      "title": "Line 1",
+      "nominalRatePerHour": 240,
+      "otv2:hasChild": [
+        { "@id": "urn:demo:workshop:press-1" },
+        { "@id": "urn:demo:workshop:andon-1" }
+      ]
+    }
+  ]
+}

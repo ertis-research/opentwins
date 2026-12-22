@@ -1,0 +1,8 @@
+{
+  "label": "Things",
+  "position": 2,
+  "link": {
+    "type": "generated-index",
+    "description": "Things are the building blocks of OpenTwinsV2: domain Things represent your entities, and resource Things are workloads that OpenTwinsV2 runs for you."
+  }
+}

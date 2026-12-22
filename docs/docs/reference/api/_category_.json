@@ -1,0 +1,8 @@
+{
+  "label": "REST API",
+  "position": 1,
+  "link": {
+    "type": "generated-index",
+    "description": "Reference for the REST APIs of the OpenTwinsV2 services."
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "label": "Machine learning models",
+  "position": 5,
+  "link": {
+    "type": "generated-index",
+    "description": "Train, version, deploy and test machine learning models. Requires the optional machine learning services."
+  }
+}

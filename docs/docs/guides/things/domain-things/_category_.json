@@ -1,0 +1,8 @@
+{
+  "label": "Domain Things",
+  "position": 1,
+  "link": {
+    "type": "generated-index",
+    "description": "Create and configure the Things that represent your real-world entities."
+  }
+}

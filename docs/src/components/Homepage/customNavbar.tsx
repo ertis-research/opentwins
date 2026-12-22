@@ -5,7 +5,7 @@ import ThemedImage from '@theme/ThemedImage';
 import NavbarColorModeToggle from '@theme/Navbar/ColorModeToggle';
 import '../../css/home.css'
 
-export default function CustomNavbar(): JSX.Element {
+export default function CustomNavbar(): React.JSX.Element {
     return (
         <nav className="navbar-custom">
             <div className="navbar-container">

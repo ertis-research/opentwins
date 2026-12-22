@@ -14,6 +14,8 @@ opentwinsv2-services/src/Twins/appsettings.json
 
 # Dapr components
 **/components/
+# Docusaurus React components (not Dapr)
+!docs/src/components/
 **/DaprComponentsLocal/
 
 # dotenv files

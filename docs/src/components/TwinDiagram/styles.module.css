@@ -1,0 +1,326 @@
+.wrapper {
+  margin: 2rem 0;
+}
+
+.toolbar {
+  margin-bottom: 0.75rem;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 999px;
+  background: var(--ifm-background-surface-color);
+  color: var(--ifm-font-color-base);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  border-color: var(--ifm-color-primary);
+}
+
+.toggle:focus-visible {
+  outline: 3px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+.track {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--ifm-color-emphasis-400);
+  transition: background-color 0.2s ease;
+}
+
+.thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s ease;
+}
+
+.toggleOn .track {
+  background: var(--ifm-color-primary);
+}
+
+.toggleOn .thumb {
+  transform: translateX(16px);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.diagram {
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 12px;
+  background: var(--ifm-background-surface-color);
+  padding: 0.5rem;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.twinBox {
+  fill: var(--ifm-color-emphasis-100);
+  fill-opacity: 0.5;
+  stroke: var(--ifm-color-emphasis-500);
+  stroke-width: 1.5;
+}
+
+.twinLabel {
+  fill: var(--ifm-color-emphasis-800);
+  font-size: 13px;
+  font-weight: 700;
+  font-family: var(--ifm-font-family-monospace);
+}
+
+/* Nodes */
+.node {
+  cursor: pointer;
+  outline: none;
+}
+
+.shape {
+  fill: var(--ifm-background-surface-color);
+  stroke-width: 2;
+  transition: stroke-width 0.15s ease, fill 0.15s ease;
+}
+
+.context .shape {
+  fill: var(--ifm-color-emphasis-200);
+  stroke: var(--ifm-color-emphasis-600);
+}
+
+.domain .shape {
+  stroke: var(--ifm-color-primary);
+}
+
+.resource .shape {
+  stroke: var(--ifm-color-success);
+}
+
+.model .shape {
+  stroke: var(--ifm-color-info);
+  stroke-dasharray: 6 4;
+}
+
+.mlFade .shape {
+  stroke-dasharray: 6 4;
+}
+
+.mlFade {
+  animation: fadeIn 0.4s ease both;
+}
+
+.node:hover .shape {
+  stroke-width: 3;
+}
+
+.selected .shape {
+  stroke-width: 4;
+  fill: var(--ifm-color-emphasis-100);
+}
+
+.node:focus-visible .shape {
+  stroke-width: 4;
+  outline: 3px solid var(--ifm-font-color-base);
+  outline-offset: 3px;
+}
+
+.nodeLabel {
+  fill: var(--ifm-font-color-base);
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.nodeSub {
+  fill: var(--ifm-color-emphasis-700);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+/* Edges */
+.edge {
+  fill: none;
+  stroke-width: 1.8;
+}
+
+.edge_composition {
+  stroke: var(--ifm-color-emphasis-700);
+}
+
+.edge_event {
+  stroke: var(--ifm-color-danger);
+  stroke-dasharray: 6 4;
+}
+
+.edge_assoc {
+  stroke: var(--ifm-color-emphasis-600);
+  stroke-width: 1.2;
+}
+
+.edge_call {
+  stroke: var(--ifm-color-info);
+  stroke-dasharray: 2 4;
+  stroke-linecap: round;
+}
+
+.markDiamond {
+  fill: var(--ifm-color-emphasis-700);
+}
+
+.markEvent {
+  fill: var(--ifm-color-danger);
+}
+
+.markOpen {
+  fill: none;
+  stroke: var(--ifm-color-emphasis-600);
+  stroke-width: 1.4;
+}
+
+.edgeLabel {
+  fill: var(--ifm-color-emphasis-800);
+  font-size: 12px;
+  paint-order: stroke;
+  stroke: var(--ifm-background-surface-color);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.edgeLabelEvent {
+  fill: var(--ifm-color-danger-dark);
+  font-weight: 600;
+}
+
+[data-theme='dark'] .edgeLabelEvent {
+  fill: var(--ifm-color-danger-light);
+}
+
+/* Details panel */
+.panel {
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 12px;
+  background: var(--ifm-background-surface-color);
+  padding: 1rem 1.25rem;
+}
+
+.panelTitle {
+  margin: 0 0 0.4rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  border: 2px solid var(--ifm-color-emphasis-600);
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin-bottom: 0.6rem;
+}
+
+.badge.domain {
+  border-color: var(--ifm-color-primary);
+}
+
+.badge.resource {
+  border-color: var(--ifm-color-success);
+}
+
+.badge.model {
+  border-color: var(--ifm-color-info);
+  border-style: dashed;
+}
+
+.panelRow {
+  margin: 0.4rem 0;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.panelHeading {
+  margin: 0.8rem 0 0.2rem;
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ifm-color-emphasis-700);
+}
+
+.props {
+  margin: 0 0 0.9rem;
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+}
+
+.learn {
+  font-weight: 600;
+}
+
+/* Legend */
+.legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  font-size: 0.75rem;
+  color: var(--ifm-color-emphasis-700);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.legendSvg {
+  flex: none;
+  overflow: visible;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 768px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mlFade {
+    animation: none;
+  }
+
+  .track,
+  .thumb,
+  .shape {
+    transition: none;
+  }
+}

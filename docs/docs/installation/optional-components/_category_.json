@@ -1,0 +1,8 @@
+{
+  "label": "Optional components",
+  "position": 2,
+  "link": {
+    "type": "generated-index",
+    "description": "Enable the components of OpenTwinsV2 that are not installed by default."
+  }
+}

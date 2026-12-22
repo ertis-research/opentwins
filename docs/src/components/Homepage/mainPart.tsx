@@ -11,7 +11,7 @@ const IMAGES = [
     '/img/demo/demo4.jpeg'
 ];
 
-export default function MainPart(): JSX.Element {
+export default function MainPart(): React.JSX.Element {
     const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
     useEffect(() => {

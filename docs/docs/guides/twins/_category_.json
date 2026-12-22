@@ -1,0 +1,8 @@
+{
+  "label": "Twins",
+  "position": 1,
+  "link": {
+    "type": "generated-index",
+    "description": "Build twins as knowledge graphs of Things, context nodes and relationships."
+  }
+}

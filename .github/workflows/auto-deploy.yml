@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v3
         with:
           cache-dependency-path: ./docs
-          node-version: 18
+          node-version: 20
           cache: yarn
 
       - name: Install dependencies
